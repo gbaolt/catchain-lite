@@ -1,0 +1,5 @@
+{
+  "name": "catchain-lite",
+  "private": true,
+  "packageManager": "pnpm@12.26.0"
+}

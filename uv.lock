@@ -1,0 +1,31 @@
+version = 1
+revision = 5
+requires-python = "==3.12.*"
+
+[manifest]
+members = [
+    "catchain-analysis",
+    "catchain-baseline",
+    "catchain-chain",
+    "catchain-lite",
+]
+
+[[package]]
+name = "catchain-analysis"
+version = "0.1.0"
+source = { virtual = "apps/analysis" }
+
+[[package]]
+name = "catchain-baseline"
+version = "0.1.0"
+source = { virtual = "apps/baseline" }
+
+[[package]]
+name = "catchain-chain"
+version = "0.1.0"
+source = { virtual = "apps/chain" }
+
+[[package]]
+name = "catchain-lite"
+version = "0.1.0"
+source = { virtual = "." }
