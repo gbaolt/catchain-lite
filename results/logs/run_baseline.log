@@ -30,9 +30,9 @@ T1-02: 26 attempts over 14 cases -> results\raw\T1-02_db.csv
   rows passed vs Week 4 expectation: 25/26
 T5-02 DB: 1000 commits -> results\raw\T5-02_db_latency.csv
 function               n  median_ms    p95_ms    max_ms   mean_ms
-publish_goal         250      1.736     2.699     5.753     1.854
-register_project     250      1.894     3.023     5.468     2.047
-validate             250      1.586     2.208     3.367     1.683
-retire               250      1.776     2.704     3.908     1.890
-overall             1000      1.760     2.699     5.753     1.869
-H6 DB bar (median <= 20 ms): met (overall median 1.760 ms)
+publish_goal         250      2.993     4.938     9.517     3.205
+register_project     250      2.542     4.284     6.073     2.762
+validate             250      2.868     4.473    12.738     3.042
+retire               250      3.087     4.645    12.044     3.209
+overall             1000      2.883     4.636    12.738     3.055
+H6 DB bar (median <= 20 ms): met (overall median 2.883 ms)

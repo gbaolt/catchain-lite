@@ -1,7 +1,7 @@
 System,Function,n,Median (ms),p95 (ms),Mean ± SD (ms)
-,publish goal,250,1.74,2.67,1.85 ± 0.47
-,register project,250,1.89,2.98,2.05 ± 0.51
-,validate,250,1.59,2.20,1.68 ± 0.31
-,retire,250,1.78,2.67,1.89 ± 0.39
-PostgreSQL 16 commit,all,1000,1.76,2.70,1.87 ± 0.44
+,publish goal,250,2.99,4.93,3.21 ± 1.04
+,register project,250,2.54,4.28,2.76 ± 0.74
+,validate,250,2.87,4.46,3.04 ± 1.14
+,retire,250,3.09,4.64,3.21 ± 0.85
+PostgreSQL 16 commit,all,1000,2.88,4.64,3.05 ± 0.97
 Sepolia inclusion,4 functions × 30 tx × 2 windows,0,not run,not run,not run

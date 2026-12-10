@@ -1,6 +1,7 @@
 {
   "H3a": {
     "bau_ok": true,
+    "bau_err": 4.3107426287984145e-16,
     "gap": 290288.05227081524
   },
   "H1": {
@@ -35,7 +36,7 @@
     "onchain_n": 138,
     "settings": 138
   },
-  "H5_packing": 22617.100000000006,
+  "H5_packing": 22782.0,
   "H5": {
     "within": 13,
     "total": 16,
@@ -48,17 +49,17 @@
       },
       {
         "function": "approveIssuance",
-        "dev_vs_estimate": 0.41868333333333335
+        "dev_vs_estimate": 0.41891666666666666
       },
       {
         "function": "retire",
         "dev_vs_estimate": 0.4364166666666667
       }
     ],
-    "lifecycle_max": 898440.8
+    "lifecycle_max": 905210.8
   },
   "H6": {
-    "db_median_ms": 1.7603,
+    "db_median_ms": 2.8834,
     "chain": false
   },
   "T6": {

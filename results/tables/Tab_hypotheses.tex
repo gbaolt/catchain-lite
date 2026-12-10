@@ -4,10 +4,10 @@ H & Week 4 expectation & Observed & Verdict \\
 \midrule
 H1 & $\ge$ 9/12 blocked, A1/A2 blocked; DB misses $\ge$ 2 & 10/12 blocked or detected; A1, A2 blocked; DB misses A1, A2 & Supported \\
 H2 & 0 conflicts / 1,000, spread $\le$ 2; random $\approx$ 50 & 0 conflicts (contract), spread $\le$ 1; random 51.0 & Supported \\
-H3 & BAU error < 0.5\%; US gap > 0 ($\approx$ 290,288 t); $\le$ 5\% draws cross & BAU error < 1e-15; gap 290,288 t; 1/1000 draws cross & Supported \\
+H3 & BAU error < 0.5\%; US gap > 0 ($\approx$ 290,288 t); $\le$ 5\% draws cross & BAU error 4.3e-16; gap 290,288 t; 1/1000 draws cross & Supported \\
 H4 & any weight $\pm$20\% moves CI $\le$ 100 bps & max 93 bps over 138 settings; CR $\le$ 0.0013; on-chain = Python 138/138 & Supported \\
-H5 & $\pm$25\% of Table B3; lifecycle $\le$ 900k; N effect < 1\%; packing $\ge$ 20k & 13/16 within $\pm$25\% (max 1.44$\times$ est.); lifecycle $\le$ 898,441; N effect $\le$ 0.03\%; packing saves 22,617 & Rejected \\
-H6 & chain median 7–15 s; DB median $\le$ 20 ms; ratio $\ge$ 300$\times$ & DB median 1.76 ms; Sepolia not run & Inconclusive \\
+H5 & $\pm$25\% of Table B3; lifecycle $\le$ 900k; N effect < 1\%; packing $\ge$ 20k & 13/16 within $\pm$25\% (max 1.44$\times$ est.); lifecycle $\le$ 905,211; N effect $\le$ 0.03\%; packing saves 22,782 & Rejected \\
+H6 & chain median 7–15 s; DB median $\le$ 20 ms; ratio $\ge$ 300$\times$ & DB median 2.88 ms; Sepolia not run & Inconclusive \\
 H7 & |error| < 1 bps on 10,000 inputs; 0 violations & max 0.9995 bps on 10,004 inputs; 0 violations & Supported \\
 \bottomrule
 \end{tabular}

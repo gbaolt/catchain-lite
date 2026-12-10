@@ -1,4 +1,4 @@
-....................................................                     [100%]
+.......................................................                  [100%]
 ============================== warnings summary ===============================
 tests/test_smoke.py::test_happy_path_issues_credits
   D:\UIT\Concentration Courses\Blockchain\Finale\catchain-lite\.venv\Lib\site-packages\pydantic_settings\sources\utils.py:51: IncompleteFieldDefinitionWarning: Field 'import_remapping' has an incomplete definition: its annotation contains an unresolved forward reference, so settings sources may fail to correctly resolve its value. Call `model_rebuild()` on the model where the field is defined, once all the referenced types are defined.
@@ -6,4 +6,4 @@ tests/test_smoke.py::test_happy_path_issues_credits
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 - generated xml file: D:\UIT\Concentration Courses\Blockchain\Finale\catchain-lite\results\raw\T3_T4_tests.xml -
-52 passed, 1 warning in 1214.96s (0:20:14)
+55 passed, 1 warning in 1616.76s (0:26:56)

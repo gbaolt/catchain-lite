@@ -33,7 +33,7 @@
 
 \newcommand{\repourl}{https://github.com/gbaolt/catchain-lite}
 \newcommand{\repotag}{v1.0-report}
-\newcommand{\repocommit}{4eee80a}
+\newcommand{\repocommit}{e0a6373}
 
 \emergencystretch=1.5em
 \lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,frame=single,breaklines=true}
@@ -69,7 +69,7 @@ database misses both administrator attacks unless an external anchor is kept. Se
 0 conflicts per 1,000 against 51.0~$\pm$~6.2 for random choice (3 seeds). The integer CI stays within
 0.9995 bps of the real value. Gas does not depend on the number of stored projects, but 3 of 16
 function variants exceed the Week~4 estimate by more than 25\% (up to 44\%), so H5 is rejected; a full project
-lifecycle costs 898k gas. Sepolia latency was not measured. Code and data are available
+lifecycle costs 905k gas. Sepolia latency was not measured. Code and data are available
 on GitHub.\footnote{\url{\repourl} (release \texttt{\repotag}, commit \texttt{\repocommit}).}
 
 \keywords{Blockchain \and Carbon registry \and Smart contracts \and Credibility index \and Vyper \and Reproducibility}
@@ -219,15 +219,15 @@ emissions are at or below its published goal; transparency is the number of the 
 items in the report mask, times 10,000/6. The reduction ratio $v/\text{baseline}$ and the five
 expert scores come from the assigned certifier in \fn{verifyProject}; any other caller reverts.
 \fn{assignCertifier} walks the certifier list from a stored pointer and skips a certifier that is
-the entity itself or is affiliated with it, so the entity cannot choose its auditor.
+the entity itself, is affiliated with it or has lost its role, so the entity cannot choose its auditor.
 
 \subsection{Contract design}
 Three contracts implement Steps~4 to~10: \fn{Registry} (roles, goals, projects, statistics),
 \fn{CredibilityIndex} (packed weights, CI) and \fn{CarbonCredit} (ERC-1155~\cite{eip1155} tokens
-per project, built on snekmate). \Cref{tab:functions} lists the external functions. All mutating
-functions carry Vyper's \fn{@nonreentrant} lock, \fn{approveIssuance} writes its state before the
-external mint, and the buffer account cannot transfer or retire. The runtime bytecode is 11,211,
-2,304 and 10,381 bytes, below the 24,576-byte limit of EIP-170~\cite{eip170}.
+per project, built on snekmate). \Cref{tab:functions} lists the external functions. The lifecycle
+functions of \fn{Registry}, \fn{setWeights} and \fn{retire} carry Vyper's \fn{@nonreentrant} lock,
+\fn{approveIssuance} writes its state before the external mint, and the buffer account cannot transfer or retire. The runtime bytecode is 11,627,
+2,440 and 10,381 bytes, below the 24,576-byte limit of EIP-170~\cite{eip170}.
 
 \begin{table}[t]
 \caption{External functions. Every call emits the event shown; revert messages are tested in T3.}\label{tab:functions}
@@ -240,9 +240,9 @@ Function & Caller & Main checks (revert message) & Event\\
 \fn{publishGoal} & entity & future year; once per year (`goal exists') & GoalPublished\\
 \fn{registerProject} & entity & goal exists; due date in the future & ProjectRegistered\\
 \fn{assignCertifier} & manager & state; eligible certifier exists & CertifierAssigned\\
-\fn{validate} & assigned certifier & state; caller (`not certifier') & ProjectValidated\\
+\fn{validate} & assigned certifier & state; caller; role not revoked & ProjectValidated\\
 \fn{submitMonitoringReport} & entity & state; mask $<64$; on time from timestamp & MonitoringReported\\
-\fn{verifyProject} & assigned certifier & $0<v\le$ baseline; score $\le$ 10,000 & Verified\\
+\fn{verifyProject} & assigned certifier & role; $0<v\le$ baseline; score $\le$ 10,000 & Verified\\
 \fn{approveIssuance} & manager & state VERIFIED; locks weights; mints $r$ and $b$ & CreditsIssued\\
 \fn{safeTransferFrom} & holder & approval; `buffer locked' & TransferSingle\\
 \fn{retire} & holder & amount $>0$, $\le$ balance; not buffer & Retired\\
@@ -442,9 +442,10 @@ list grows from 4 to 14); this is the only size effect we found. No function exc
 \end{figure}
 
 A full lifecycle (register, assign, validate, report, verify, approve, retire) costs the amounts in
-\cref{tab:t503}, about 11\% above the 811k estimate and close to the 900k bound. Packing the twelve
-weights into one slot saves 22,617 gas per issuance (212,800~$\pm$~6,652 vs.\ 235,417~$\pm$~6,326, 10
-issuances each, T2-03), close to the expected 23k.
+\cref{tab:t503}, about 12\% above the 811k estimate and 0.6\% above the 900k bound of H5. The
+revoked-role checks in \fn{assignCertifier}, \fn{validate} and \fn{verifyProject} add 2,245 gas each.
+Packing the twelve weights into one slot saves 22,782 gas per issuance (212,834~$\pm$~6,652 vs.\
+235,616~$\pm$~6,652, 10 issuances each, T2-03), close to the expected 23k.
 
 \begin{table}[t]
 \caption{T5-03: gas per project lifecycle (10 lifecycles per registry size) and cost at three gas prices.}\label{tab:t503}
@@ -452,7 +453,7 @@ issuances each, T2-03), close to the expected 23k.
 \fittab{tables/Tab_T5-03_lifecycle.tex}
 \end{table}
 \subsection{Latency (T5-02)}
-The PostgreSQL baseline commits in a median of 1.76 ms (p95 2.70 ms, mean 1.87~$\pm$~0.44 ms,
+The PostgreSQL baseline commits in a median of 2.88 ms (p95 4.64 ms, mean 3.05~$\pm$~0.97 ms,
 $n=1{,}000$ over four functions with 250 commits each) with \fn{synchronous\_commit} and
 \fn{fsync} on, well inside the 20 ms bound. The Sepolia side was not run, so no chain latency
 and no chain-to-DB ratio is reported.
@@ -517,7 +518,8 @@ certifier: T7-02 shows a corrupt certifier gains 42 times more CI than a gaming 
 \subsection{Error analysis}
 Three cases explain the misses. (1) T4-08 and T4-09 succeed because the contract cannot tell an
 honest verification from a dishonest one signed by the right key; detection depends on later audit
-and \fn{revoke}, which burned the full inflated reward in our runs. (2) A1 escapes the database
+and \fn{revoke}, which burned the full inflated reward in our runs; revoking the key's role then stops it
+from being assigned or verifying again. (2) A1 escapes the database
 anchor because the attack never touches the log; only comparing table state with the replayed log
 reveals it. (3) \fn{submitMonitoringReport} varies across calls, because the first
 report of an entity creates its statistics slots and later ones overwrite them (SD 17.0k).
@@ -549,7 +551,7 @@ RQ1: the contracts block or detect 10 of 12 misuse cases, like the database, and
 administrator attacks, which the database misses without an external anchor; attested inputs are
 worth 1,340 bps against a self-reporting entity. RQ2: the BAU scenario reproduces exactly, the
 recomputed US-aligned path misses its 2050 goal by 290,288~t, and no single AHP weight moves the CI
-by more than 93 bps. RQ3: a project lifecycle costs about 900k gas, independent of registry size,
+by more than 93 bps. RQ3: a project lifecycle costs about 905k gas, independent of registry size,
 with three functions above our estimates. The main limitation is the trusted certifier. Next, we will
 run the Sepolia latency and DApp scenarios, run static analysis, and test a two-certifier quorum
 for verification.

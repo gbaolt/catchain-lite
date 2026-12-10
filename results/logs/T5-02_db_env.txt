@@ -1,5 +1,5 @@
-run_date: 2026-12-10T13:48:06+00:00
-git_commit: 4eee80a
+run_date: 2026-12-10T14:36:00+00:00
+git_commit: e0a6373
 postgres: PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
 pg.synchronous_commit: on
 pg.fsync: on
@@ -14,9 +14,9 @@ docker: 29.1.3
 method: app_user connection (autocommit off), one transaction per call; latency = perf_counter_ns from execute start to commit return; no warm-up; order publish_goal, register_project, validate, retire (250 each); assign_certifier and issuance setup untimed.
 
 function               n  median_ms    p95_ms    max_ms   mean_ms
-publish_goal         250      1.736     2.699     5.753     1.854
-register_project     250      1.894     3.023     5.468     2.047
-validate             250      1.586     2.208     3.367     1.683
-retire               250      1.776     2.704     3.908     1.890
-overall             1000      1.760     2.699     5.753     1.869
-H6 DB bar (median <= 20 ms): met (overall median 1.760 ms)
+publish_goal         250      2.993     4.938     9.517     3.205
+register_project     250      2.542     4.284     6.073     2.762
+validate             250      2.868     4.473    12.738     3.042
+retire               250      3.087     4.645    12.044     3.209
+overall             1000      2.883     4.636    12.738     3.055
+H6 DB bar (median <= 20 ms): met (overall median 2.883 ms)
