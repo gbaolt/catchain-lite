@@ -125,9 +125,9 @@ def t1_01() -> None:
     key = s[s.method.isin(["recompute", "us_sheet"])][["method", "config_id", "metric", "value"]]
     key.to_csv(PROC / "T1-01_key_values.csv", index=False)
     kv = {(r.config_id, r.metric): r.value for r in key.itertuples()}
-    bau_ok = all(n["max_rel_error"] < 0.005 for n in num if n["series"] in ("bau_goal", "bau_emissions"))
+    bau_err = max(n["max_rel_error"] for n in num if n["series"] in ("bau_goal", "bau_emissions"))
     gap = float(kv[("us_2050", "gap_2050_t")])
-    VERDICTS["H3a"] = dict(bau_ok=bau_ok, gap=gap)
+    VERDICTS["H3a"] = dict(bau_ok=bau_err < 0.005, bau_err=bau_err, gap=gap)
 
 
 # ------------------------------------------------------------------ T1-02 misuse
@@ -162,7 +162,8 @@ def t1_02() -> None:
         d = db[db.test_id == tid]
         c_out = _weakest(c.outcome) if len(c) else "n/a"
         d_plain = _weakest(d[~d.anchor].outcome) if len(d[~d.anchor]) else "n/a"
-        d_best = _strongest(d.outcome) if len(d) else "n/a"
+        # The anchor column improves on the plain column only through rows that ran an anchor check.
+        d_best = _strongest(d[d.anchor].outcome) if d.anchor.any() else d_plain
         num.append(dict(test_id=tid, contracts=c_out, db=d_plain, db_with_anchor=d_best,
                         db_attempts=len(d), contract_reason=c.revert_reason.iloc[0] if len(c) else ""))
         rows.append({"Case": f"{tid} {CASE_LABEL[tid]}", "Contracts": c_out.replace("_", " "),
@@ -308,7 +309,8 @@ def t2_01() -> None:
     num, disp = [], []
     for fg, label in groups:
         g = delta[delta.factor_group == fg]
-        row = {"Factor (settings per profile)": f"{label} ({g.config_id.nunique()})"}
+        per_profile = int(g.groupby("profile")["config_id"].nunique().max()) if len(g) else 0
+        row = {"Factor (settings per profile)": f"{label} ({per_profile})"}
         for prof in ("low", "reference", "high"):
             v = g[g.profile == prof].absd
             row[f"{prof.capitalize()} (base {int(base.get(prof, 0)):,})"] = int(v.max()) if len(v) else "--"
@@ -482,7 +484,7 @@ def hypotheses() -> None:
         v, b = V["H3a"], V.get("H3b", {})
         ok = v["bau_ok"] and v["gap"] > 0 and b.get("cross", 999) <= 0.05 * b.get("n", 1)
         add("H3", "NYC scenario reproduces", "BAU error < 0.5%; US gap > 0 (≈ 290,288 t); ≤ 5% draws cross",
-            f"BAU error < 1e-15; gap {v['gap']:,.0f} t; {b.get('cross', '?')}/{b.get('n', '?')} draws cross",
+            f"BAU error {v['bau_err']:.1e}; gap {v['gap']:,.0f} t; {b.get('cross', '?')}/{b.get('n', '?')} draws cross",
             "Supported" if ok else "Rejected", "Tab_T1-01_reproduction, Tab_T7_robustness")
     if "H4" in V:
         v = V["H4"]

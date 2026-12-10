@@ -257,7 +257,8 @@ def assignCertifier(id: uint256):
     start: uint256 = self.ptr
     for k: uint256 in range(n, bound=MAX_CERT):
         c: address = self.certs[(start + k) % n]
-        if c != entity and not self.affiliated[c][entity]:
+        # Skip the entity, affiliated certifiers and keys whose role was revoked.
+        if c != entity and not self.affiliated[c][entity] and access_control.hasRole[CERTIFIER_ROLE][c]:
             self.projects[id].certifier = c
             self.projects[id].state = ASSIGNED
             self.ptr = (start + k + 1) % n
@@ -271,6 +272,7 @@ def assignCertifier(id: uint256):
 def validate(id: uint256, ok: bool, v_hash: bytes32):
     assert self.projects[id].state == ASSIGNED, "bad state"
     assert msg.sender == self.projects[id].certifier, "not certifier"
+    assert access_control.hasRole[CERTIFIER_ROLE][msg.sender], "role revoked"
     self.projects[id].v_hash = v_hash
     if ok:
         self.projects[id].state = VALIDATED
@@ -319,6 +321,7 @@ def verifyProject(
 ):
     assert self.projects[id].state == REPORTED, "bad state"
     assert msg.sender == self.projects[id].certifier, "not certifier"
+    assert access_control.hasRole[CERTIFIER_ROLE][msg.sender], "role revoked"
     assert verified_t > 0 and verified_t <= baseline_t, "bad amount"
     for s: uint256 in scores:
         assert s <= SCALE, "score > 10000"

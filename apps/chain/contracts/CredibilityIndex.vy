@@ -82,9 +82,12 @@ def _ci(w: uint256, c: uint256) -> uint256:
 def computeCI(criteria_packed: uint256) -> uint256:
     """
     @notice CI = (alpha * O + beta * S) // 10^8 where O, S <= 10^8 and
-            alpha, beta <= 10^4, so CI is in [0, 10,000] bps.
+            alpha, beta <= 10^4, so CI is in [0, 10,000] bps. Reverts before
+            setWeights, so approveIssuance cannot lock all-zero weights.
     """
-    return self._ci(self.weights_packed, criteria_packed)
+    w: uint256 = self.weights_packed
+    assert w != 0, "weights not set"
+    return self._ci(w, criteria_packed)
 
 
 @external

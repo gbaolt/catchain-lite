@@ -13,6 +13,7 @@ from catchain_chain.system import (
     ENT3,
     account_of,
     ci_reference,
+    deploy_system,
     h,
     lifecycle,
     unpack,
@@ -328,3 +329,45 @@ def test_T3_32_grant_role_non_admin(system, accts):
     reg = system.registry
     with ape.reverts("access denied"):
         reg.grantRole(reg.ENTITY_ROLE(), accts[CERT1], sender=accts[ENT1])
+
+
+# ---------------------------------------------------------------- revoked roles and unset weights
+
+
+def test_T3_33_revoked_certifier_skipped_and_blocked(system, spec, chain, accts):
+    reg = system.registry
+    spec.entity = ENT2
+    pid, _ = lifecycle(system, spec, chain, stop_after="REPORTED", goal_target=GOAL)
+    holder = account_of(system, reg.projects(pid).certifier)
+    reg.revokeRole(reg.CERTIFIER_ROLE(), holder, sender=system.manager)
+    # A revoked key can no longer verify a project it was assigned before revocation.
+    with ape.reverts("role revoked"):
+        reg.verifyProject(pid, spec.baseline_t, spec.verified_t, spec.annual_t, h("v"), spec.scores, sender=holder)
+    # Rotation skips the revoked key for the next full cycle.
+    assigned = []
+    for i in range(4):
+        spec.label = f"after-revoke{i}"
+        p, _ = lifecycle(system, spec, chain, stop_after="ASSIGNED", goal_target=GOAL)
+        assigned.append(reg.projects(p).certifier)
+    assert holder.address not in assigned
+
+
+def test_T3_34_revoked_certifier_cannot_validate(system, spec, chain):
+    reg = system.registry
+    pid, _ = lifecycle(system, spec, chain, stop_after="ASSIGNED", goal_target=GOAL)
+    holder = account_of(system, reg.projects(pid).certifier)
+    reg.revokeRole(reg.CERTIFIER_ROLE(), holder, sender=system.manager)
+    with ape.reverts("role revoked"):
+        reg.validate(pid, True, h("v"), sender=holder)
+
+
+def test_T3_35_issuance_before_weights_reverts(project, accts, spec, chain):
+    fresh = deploy_system(project, accts, set_weights=False)
+    pid, _ = lifecycle(fresh, spec, chain, stop_after="VERIFIED", goal_target=GOAL)
+    with ape.reverts("weights not set"):
+        fresh.registry.approveIssuance(pid, sender=fresh.manager)
+    assert not fresh.ci.locked()
+    w = fresh.weights
+    fresh.ci.setWeights(w.obj, w.subj, w.alpha, w.beta, sender=fresh.manager)
+    fresh.registry.approveIssuance(pid, sender=fresh.manager)
+    assert fresh.ci.locked()

@@ -11,6 +11,9 @@ MASK16: constant(uint256) = 65_535
 event WeightsSet:
     packed: uint256
 
+event WeightsLocked:
+    registry: address
+
 manager: public(immutable(address))
 registry: public(address)
 w: public(uint256[12])
@@ -53,6 +56,7 @@ def lock():
     assert msg.sender == self.registry, "access denied"
     if not self.locked:
         self.locked = True
+        log WeightsLocked(registry=msg.sender)
 
 
 @external
@@ -63,7 +67,11 @@ def computeCI(criteria_packed: uint256) -> uint256:
     for i: uint256 in range(5):
         o += self.w[i] * ((criteria_packed >> (16 * i)) & MASK16)
         s += self.w[i + 5] * ((criteria_packed >> (16 * (i + 5))) & MASK16)
-    return (self.w[10] * o + self.w[11] * s) // (SCALE * SCALE)
+    alpha: uint256 = self.w[10]
+    beta: uint256 = self.w[11]
+    # Same guard as CredibilityIndex.computeCI; alpha + beta == SCALE once set.
+    assert alpha + beta != 0, "weights not set"
+    return (alpha * o + beta * s) // (SCALE * SCALE)
 
 
 @external

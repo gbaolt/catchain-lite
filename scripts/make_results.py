@@ -102,6 +102,9 @@ def main() -> None:
     ap.add_argument("--only", choices=[name for name, _ in EXPERIMENTS] + ["tests"], action="append")
     args = ap.parse_args()
     if args.run or args.only:
+        # Ape can keep stale bytecode after a source edit; rebuild before measuring.
+        ape = Path(sys.executable).with_name("ape.exe" if os.name == "nt" else "ape")
+        subprocess.run([str(ape), "compile", "--force"], cwd=ROOT / "apps" / "chain", check=True)
         for name, cmd in EXPERIMENTS:
             if args.only and name not in args.only:
                 continue

@@ -350,7 +350,9 @@ def t5_01(sizes=(1, 10, 100, 1000), calls: int = 10) -> None:
             life[pid] += rx.gas_used
         for i, (pid, ent, year, wp) in enumerate(pids):
             rx = reg.approveIssuance(pid, sender=sysm.manager)
-            rec("approveIssuance", "Registry", rx, n, i, "new")
+            # Only the first issuance flips CredibilityIndex.locked (same labels as T2-03).
+            rec("approveIssuance", "Registry", rx, n, i, "new" if i == 0 else "overwrite",
+                note="first issuance locks the weights" if i == 0 else "weights already locked")
             life[pid] += rx.gas_used
         buyer = a[21]
         for i, (pid, ent, year, wp) in enumerate(pids):
