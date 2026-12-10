@@ -1,0 +1,6 @@
+build,t4_blocked,t4_cases,not_applicable,t4_01,gaming_ci_bps,n,mean,sd,ci_low,ci_high
+Registry,10.0,12.0,0.0,blocked,7603.0,,,,,
+RegistryB1,9.0,12.0,0.0,not_blocked,,,,,,
+RegistryB2,9.0,12.0,1.0,blocked,8943.0,,,,,
+CredibilityIndex approveIssuance gas,,,,,,10.0,212799.5,6651.851058164186,208041.383,217557.617
+CredibilityIndexUnpacked approveIssuance gas,,,,,,10.0,235416.6,6326.452686932859,230891.2428,239941.9572

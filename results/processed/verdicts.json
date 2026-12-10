@@ -1,0 +1,73 @@
+{
+  "H3a": {
+    "bau_ok": true,
+    "gap": 290288.05227081524
+  },
+  "H1": {
+    "contracts_t4": 10,
+    "contracts_a": [
+      "A1",
+      "A2"
+    ],
+    "db_missed": [
+      "A1",
+      "A2"
+    ],
+    "chain_rows": 14,
+    "db_rows": 26
+  },
+  "H7": {
+    "n": 10004,
+    "max_err": 0.9995,
+    "violations": 0
+  },
+  "H2": {
+    "conflicts": 0,
+    "spread": 1,
+    "random_mean": 51.0,
+    "onchain": true,
+    "seq_match": 3
+  },
+  "H4": {
+    "weight_max": 93.0,
+    "cr_max": 0.0013360848595390343,
+    "onchain_match": 138,
+    "onchain_n": 138,
+    "settings": 138
+  },
+  "H5_packing": 22617.100000000006,
+  "H5": {
+    "within": 13,
+    "total": 16,
+    "max_n_diff": 0.00028261227950354445,
+    "max_ratio": 1.4364166666666667,
+    "outside": [
+      {
+        "function": "addCertifier",
+        "dev_vs_estimate": 0.4084615384615385
+      },
+      {
+        "function": "approveIssuance",
+        "dev_vs_estimate": 0.41868333333333335
+      },
+      {
+        "function": "retire",
+        "dev_vs_estimate": 0.4364166666666667
+      }
+    ],
+    "lifecycle_max": 898440.8
+  },
+  "H6": {
+    "db_median_ms": 1.7603,
+    "chain": false
+  },
+  "T6": {
+    "passed": 27,
+    "total": 27,
+    "runs": 3
+  },
+  "H3b": {
+    "cross": 1,
+    "n": 1000
+  }
+}

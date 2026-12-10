@@ -1,0 +1,4 @@
+Build,T4 blocked or detected,T4-01 outcome,"CI of late, undisclosed report (bps)"
+Full design,10/12,blocked,"7,603"
+B1: any certifier may verify,9/12,not blocked,--
+"B2: self-reported TIME, TRAN",9/11,blocked,"8,943"

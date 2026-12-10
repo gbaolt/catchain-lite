@@ -1,0 +1,38 @@
+T1-02: 26 attempts over 14 cases -> results\raw\T1-02_db.csv
+  T4-01  blocked     passed=True  not certifier                            entity calls verify_project on own project
+  T4-01  blocked     passed=True  not certifier                            non-assigned certifier (certifier2) calls verify_project
+  T4-02  blocked     passed=True  bad state                                approve_issuance twice on the same project
+  T4-03  blocked     passed=True  insufficient balance                     retire balance+1 (989) in one call
+  T4-03  blocked     passed=True  insufficient balance                     retire again after the full balance was retired
+  T4-03  blocked     passed=True  buffer locked                            transfer credits out of the buffer account
+  T4-04  blocked     passed=True  goal exists                              republish the 2027 goal with a lower target
+  T4-04  blocked     passed=True  past year                                publish a goal for the current/past year (2026)
+  T4-05  blocked     passed=True  score > 10000                            subjective score 10001
+  T4-05  blocked     passed=True  bad amount                               verified_t = 0
+  T4-05  blocked     passed=True  bad amount                               verified_t > baseline_t
+  T4-05  blocked     passed=True  bad amount                               verified_t = 2^256-1 (baseline 1200)
+  T4-05  blocked     passed=True  value for domain uint256 violates check  baseline_t = 2^256 (outside uint256)
+  T4-05  blocked     passed=True  zero amount                              register_project with expected_t = 0
+  T4-06  blocked     passed=True  no eligible certifier                    assign_certifier when every certifier is affiliated with entity1
+  T4-07  blocked     passed=True  bad state                                replay the identical verify_project call
+  T4-08  not_blocked passed=True                                           attacker uses leaked certifier1 credentials: verify with max scores, v
+  T4-09  not_blocked passed=True                                           undeclared collusion entity3+certifier1: inflated baseline and max sco
+  T4-10  detected    passed=True                                           delete the off-chain PDD after registration
+  T4-11  blocked     passed=True  n/a: no callbacks; transaction is atomic reentrancy during issuance/transfer callbacks
+  T4-12  blocked     passed=True  weights locked                           manager changes weights after the first issuance
+  A1     undetected  passed=True                                           superuser raises entity2's 2027 goal 10000 -> 50000 with triggers off,
+  A1     undetected  passed=False                                          superuser raises entity2's 2027 goal 10000 -> 50000 with triggers off,
+  A1     detected    passed=True                                           superuser raises entity2's 2027 goal 10000 -> 50000 with triggers off,
+  A2     undetected  passed=True                                           superuser raises entity2's 2027 goal, rewrites its audit payload and r
+  A2     detected    passed=True                                           superuser raises entity2's 2027 goal, rewrites its audit payload and r
+  per-case outcome (weakest attempt): {'T4-01': 'blocked', 'T4-02': 'blocked', 'T4-03': 'blocked', 'T4-04': 'blocked', 'T4-05': 'blocked', 'T4-06': 'blocked', 'T4-07': 'blocked', 'T4-08': 'not_blocked', 'T4-09': 'not_blocked', 'T4-10': 'detected', 'T4-11': 'blocked', 'T4-12': 'blocked', 'A1': 'undetected', 'A2': 'undetected'}
+  per-case counts: {'blocked': 9, 'not_blocked': 2, 'detected': 1, 'undetected': 2}
+  rows passed vs Week 4 expectation: 25/26
+T5-02 DB: 1000 commits -> results\raw\T5-02_db_latency.csv
+function               n  median_ms    p95_ms    max_ms   mean_ms
+publish_goal         250      1.736     2.699     5.753     1.854
+register_project     250      1.894     3.023     5.468     2.047
+validate             250      1.586     2.208     3.367     1.683
+retire               250      1.776     2.704     3.908     1.890
+overall             1000      1.760     2.699     5.753     1.869
+H6 DB bar (median <= 20 ms): met (overall median 1.760 ms)

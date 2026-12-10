@@ -1,0 +1,12 @@
+\begin{tabular}{llrrrr}
+\toprule
+System & Function & n & Median (ms) & p95 (ms) & Mean $\pm$ SD (ms) \\
+\midrule
+ & publish goal & 250 & 1.74 & 2.67 & 1.85 $\pm$ 0.47 \\
+ & register project & 250 & 1.89 & 2.98 & 2.05 $\pm$ 0.51 \\
+ & validate & 250 & 1.59 & 2.20 & 1.68 $\pm$ 0.31 \\
+ & retire & 250 & 1.78 & 2.67 & 1.89 $\pm$ 0.39 \\
+PostgreSQL 16 commit & all & 1000 & 1.76 & 2.70 & 1.87 $\pm$ 0.44 \\
+Sepolia inclusion & 4 functions $\times$ 30 tx $\times$ 2 windows & 0 & not run & not run & not run \\
+\bottomrule
+\end{tabular}

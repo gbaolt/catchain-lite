@@ -1,0 +1,4 @@
+method,conflicts_mean,conflicts_sd,conflicts_ci_low,conflicts_ci_high,spread_mean,spread_max,seeds
+random,51.0,6.244997998398398,35.48531286167845,66.51468713832155,20.0,28.0,3
+round_robin_python,0.0,0.0,0.0,0.0,0.6666666666666666,1.0,3
+round_robin_onchain,0.0,0.0,0.0,0.0,0.6666666666666666,1.0,3
