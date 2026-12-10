@@ -1,0 +1,90 @@
+\begin{thebibliography}{10}
+\providecommand{\url}[1]{\texttt{#1}}
+\providecommand{\urlprefix}{URL }
+\providecommand{\doi}[1]{https://doi.org/#1}
+
+\bibitem{alsadawi2022oracle}
+Al~Sadawi, A., Hassan, M.S., Ndiaye, M.: On the integration of blockchain with
+  {IoT} and the role of oracle in the combined system: The full picture. IEEE
+  Access  \textbf{10},  92532--92558 (2022). \doi{10.1109/ACCESS.2022.3199007}
+
+\bibitem{atzei2017survey}
+Atzei, N., Bartoletti, M., Cimoli, T.: A survey of attacks on {Ethereum} smart
+  contracts ({SoK}). In: Principles of Security and Trust (POST 2017). LNCS,
+  vol. 10204, pp. 164--186. Springer (2017). \doi{10.1007/978-3-662-54455-6_8}
+
+\bibitem{ballesteros2024klima}
+Ballesteros-Rodr{\'i}guez, A., De-Lucio, J., Sicilia, M.{\'A}.: Tokenized
+  carbon credits in voluntary carbon markets: the case of {KlimaDAO}. Frontiers
+  in Blockchain  \textbf{7},  1474540 (2024). \doi{10.3389/fbloc.2024.1474540}
+
+\bibitem{repo}
+Bao, L.T.G., Dung, N.M., Dang, N.N.H., Minh, N.D.T.: {CATchain-Lite}: source
+  code, smart contracts and raw results for ``{CATchain-Lite}: an {Ethereum}
+  carbon registry whose attested credibility index blocks 10 of 12 misuse
+  cases''. GitHub repository, \url{https://github.com/gbaolt/catchain-lite},
+  release v1.0-report (2026), accessed 10 December 2026
+
+\bibitem{eip170}
+Buterin, V.: {EIP-170}: Contract code size limit. Ethereum Improvement
+  Proposals, \url{https://eips.ethereum.org/EIPS/eip-170} (2016)
+
+\bibitem{eip2929}
+Buterin, V., Swende, M.: {EIP-2929}: Gas cost increases for state access
+  opcodes. Ethereum Improvement Proposals,
+  \url{https://eips.ethereum.org/EIPS/eip-2929} (2020)
+
+\bibitem{liu2025repo}
+Liu, X.: {CATchain}: data and {Vensim} model for the {CATchain-R} simulation.
+  GitHub repository, \url{https://github.com/AdamXinlaiLiu/CATchain} (2025),
+  file ``Data used for simulation.xlsx'' at commit 5bc457c, SHA-256
+  dc5d2666\ldots 9284bc2; accessed 4 December 2026
+
+\bibitem{liu2026catchain}
+Liu, X., Bagchi, T., Sy, C.L., Gao, H.O.: A blockchain-based carbon registry
+  platform for credible climate action in transportation. npj Climate Action
+  \textbf{5}, ~23 (2026). \doi{10.1038/s44168-026-00342-w}
+
+\bibitem{liu2026si}
+Liu, X., Bagchi, T., Sy, C.L., Gao, H.O.: Supplementary information for ``a
+  blockchain-based carbon registry platform for credible climate action in
+  transportation''. \url{https://doi.org/10.1038/s44168-026-00342-w} (2026),
+  supplementary Tables 1--2 and Equations 1--3
+
+\bibitem{maciver2019hypothesis}
+MacIver, D.R., Hatfield-Dodds, Z., et~al.: Hypothesis: A new approach to
+  property-based testing. Journal of Open Source Software  \textbf{4}(43),
+  ~1891 (2019). \doi{10.21105/joss.01891}
+
+\bibitem{nyc2026dashboard}
+{New York City Comptroller}: {NYC} climate dashboard: Emissions.
+  \url{https://comptroller.nyc.gov/services/for-the-public/nyc-climate-dashboard/emissions/}
+  (2026), accessed 4 December 2026
+
+\bibitem{eip1155}
+Radomski, W., Cooke, A., Castonguay, P., Therien, J., Binet, E., Sandford, R.:
+  {EIP-1155}: Multi token standard. Ethereum Improvement Proposals,
+  \url{https://eips.ethereum.org/EIPS/eip-1155} (2018)
+
+\bibitem{saaty1987ahp}
+Saaty, R.W.: The analytic hierarchy process: what it is and how it is used.
+  Mathematical Modelling  \textbf{9}(3--5),  161--176 (1987).
+  \doi{10.1016/0270-0255(87)90473-8}
+
+\bibitem{vyperdocs}
+{Vyper Team}: Vyper 0.4.3 documentation. \url{https://docs.vyperlang.org/}
+  (2025), with ApeWorX Ape (\url{https://docs.apeworx.io/ape/stable/}) and
+  snekmate (\url{https://github.com/pcaversaccio/snekmate}); accessed 4
+  December 2026
+
+\bibitem{wood2024yellow}
+Wood, G.: Ethereum: A secure decentralised generalised transaction ledger.
+  Yellow Paper, Shanghai/Cancun version,
+  \url{https://ethereum.github.io/yellowpaper/paper.pdf} (2024)
+
+\bibitem{yuan2019hyperledger}
+Yuan, P., Xiong, X., Lei, L., Zheng, K.: Design and implementation on
+  {Hyperledger}-based emission trading system. IEEE Access  \textbf{7},
+  6109--6116 (2019). \doi{10.1109/ACCESS.2018.2888929}
+
+\end{thebibliography}

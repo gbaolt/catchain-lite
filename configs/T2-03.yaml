@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T2-03
+hypothesis: H5
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/chain_experiments.py t2-03
+data: "10 issuances per build"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "seeds 0..9"
+metric: "approveIssuance gas"
+baseline: "unpacked 12-slot weights"
+network: anvil-31337
