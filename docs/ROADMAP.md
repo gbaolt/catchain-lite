@@ -6,7 +6,7 @@ Live todo list and milestone tracker for CATchain-Lite. Update checkboxes as eac
 
 | Milestone | Exit criteria | Target date | Status |
 | --- | --- | --- | --- |
-| M0: Repo & design setup | Monorepo scaffold, `ARCHITECTURE.md`, `DESIGN.md`, `ROADMAP.md`, `apps/web` initialized with preset `b1ZhgOWyw` | 10/12/2026 | In progress |
+| M0: Repo & design setup | Monorepo scaffold, `ARCHITECTURE.md`, `DESIGN.md`, `ROADMAP.md`, `apps/web` initialized with preset `b1ZhgOWyw` | 10/12/2026 | Done |
 | M1: Implementation done | Steps 1 to 3, 3 Vyper contracts, and all 32 T3 functional tests pass on Anvil | 13/12/2026 | Not started |
 | M2: Configuration frozen | Code, weights, seeds, and thresholds committed and tagged `v0.9`; T3 and T4 green | 16/12/2026 | Not started |
 | M3: Tests completed | T1 to T7 executed with registered run counts; raw CSVs and logs saved in `results/` | 20/12/2026 | Not started |
@@ -19,7 +19,7 @@ Live todo list and milestone tracker for CATchain-Lite. Update checkboxes as eac
 - [x] Write `docs/DESIGN.md` (shadcn preset `b1ZhgOWyw`, Paper-first workflow, domain UI rules)
 - [x] Write `docs/ROADMAP.md`
 - [x] Scaffold `apps/web` with Next.js 16 App Router, Conduit `src/` layout, and shadcn preset `b1ZhgOWyw`
-- [ ] Run `uv run python scripts/doctor.py` and confirm all toolchain versions on dev machines
+- [x] Run `uv run python scripts/doctor.py` and confirm all toolchain versions on dev machines
 
 ## Phase 1: Off-chain data, weights, and simulation (`apps/analysis`, Steps 1 to 3)
 

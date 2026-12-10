@@ -3,5 +3,10 @@ name = "catchain-lite"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 
+[tool.uv]
+override-dependencies = [
+    "safe-pysha3; sys_platform != 'win32'",
+]
+
 [tool.uv.workspace]
 members = ["apps/chain", "apps/analysis", "apps/baseline"]
