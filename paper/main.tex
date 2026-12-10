@@ -46,7 +46,7 @@
 \titlerunning{CATchain-Lite: an Attested Credibility Index on Ethereum}
 
 \author{Le Tran Gia Bao \and Nguyen Minh Dung \and Nguyen Ngoc Hai Dang \and Nguyen Do Tuan Minh}
-\authorrunning{L. T. G. Bao et al.}
+\authorrunning{Le Tran Gia Bao et al.}
 
 \institute{Faculty of Information Systems, University of Information Technology,\\
 Vietnam National University Ho Chi Minh City, Vietnam\\
@@ -197,7 +197,7 @@ off-chain in Python; the yellow lane is contract calls on Anvil. The PostgreSQL 
 Steps 5 to 10 with the same rules.}\label{fig:workflow}
 \end{figure}
 
-\subsection{Credibility index in basis points (I2)}
+\subsection{Credibility Index in Basis Points (I2)}
 All values are integers with scale $10^4$ (basis points, bps). Let $c_1,\dots,c_5$ be the objective
 criteria, $s_1,\dots,s_5$ the expert scores, $w^o, w^s$ the AHP weights (each group sums to
 10,000) and $\alpha=\beta=5{,}000$~\cite{liu2026catchain,liu2026si}. The contract computes
@@ -211,7 +211,7 @@ by construction. The twelve weights are packed into one 256-bit slot (16 bits ea
 after the first issuance. In the worked example ($v=2{,}150$) the contract returns CI~$=7{,}736$,
 $r=1{,}663$ and $b=487$, the same as the Python reference.
 
-\subsection{Attested criteria (I1) and certifier assignment (I3)}
+\subsection{Attested Criteria (I1) and Certifier Assignment (I3)}
 The contract derives four criteria from its own state: timeliness is the share of the entity's
 reports submitted before the due date (block timestamp); fulfilment is the share of verified
 projects that met the expected reduction; completeness is 10,000 if the entity's verified annual
@@ -222,7 +222,7 @@ expert scores come from the assigned certifier in \fn{verifyProject}; any other 
 the entity itself, is affiliated with it or has lost its role, so the entity cannot choose its auditor. If a certifier
 loses its role before verifying, the manager reassigns its open project and the state is kept.
 
-\subsection{Contract design}
+\subsection{Smart Contract Design}
 Three contracts implement Steps~4 to~10: \fn{Registry} (roles, goals, projects, statistics),
 \fn{CredibilityIndex} (packed weights, CI) and \fn{CarbonCredit} (ERC-1155~\cite{eip1155} tokens
 per project, built on snekmate). \Cref{tab:functions} lists the external functions. The lifecycle
@@ -253,7 +253,7 @@ Function & Caller & Main checks (revert message) & Event\\
 \end{tabular}\end{adjustbox}
 \end{table}
 
-\subsection{Off-chain pipeline (I5) and baseline (I4)}
+\subsection{Off-chain Pipeline (I5) and Baseline (I4)}
 Step~1 loads the authors' spreadsheet~\cite{liu2025repo}, checks its SHA-256 and reshapes NYC
 transport emissions 2005--2023. Step~2 converts the AHP weights of the supplementary
 material~\cite{liu2026si} to bps. Step~3 recomputes the goal path $G_t$, the business-as-usual
@@ -266,7 +266,7 @@ rewrite rows; an external copy of the latest hash (the anchor) is what exposes i
 % =====================================================================
 \section{Experimental Setup}\label{sec:setup}
 
-\subsection{Data, baselines and metrics}
+\subsection{Data, Baselines and Metrics}
 The data is \emph{Data used for simulation.xlsx} at commit \texttt{5bc457c} of the authors'
 repository (32,924 bytes, SHA-256 \texttt{dc5d2666\ldots 9284bc2})~\cite{liu2025repo}; the workloads
 are synthetic and seeded. Each improvement has its own baseline: the PostgreSQL registry for I4 and
@@ -274,7 +274,7 @@ the misuse cases (T1-02, T5-02); uniform random certifier choice for I3 (T1-04);
 (T1-03); unpacked weights for the packing (T2-03); two ablated builds for I1, B1 (any certifier may
 verify) and B2 (the entity self-reports timeliness and disclosures) (T2-02); and the spreadsheet for I5 (T1-01).
 
-\subsection{Runs and statistics}
+\subsection{Runs and Statistics}
 Deterministic scenarios run once (T1-01, T2-01). Seeded scenarios report every run: T1-03 has
 10,004 inputs (seed 355), T1-04 three seeds (355 to 357) of 1,000 assignments, T5-01 ten calls per
 function and registry size, T6-01 three fresh deployments, T7-01 1,000 seeds (1000 to 1999) and
@@ -282,7 +282,7 @@ T7-02 1,000 projects. We report mean~$\pm$~SD and a 95\% Student-$t$ interval. W
 threshold criteria, not significance tests, so no $p$-values are reported. Hypothesis~6.170
 \cite{maciver2019hypothesis} runs 200 examples per property with seed 355.
 
-\subsection{Blockchain environment}
+\subsection{Blockchain Environment}
 Contracts are compiled with Vyper 0.4.3 and run through Ape 0.8.55 on Anvil 1.10.1 (chain id 31337,
 Cancun rules, automine)~\cite{vyperdocs}. Gas is \fn{receipt.gasUsed}. Week~4 Table~B3 estimated
 each function from the fee schedule~\cite{wood2024yellow,eip2929}. Anvil timings measure only our
@@ -321,7 +321,7 @@ under WSL~2. Deviations from the Week~4 plan are listed in \url{results/DEVIATIO
 % =====================================================================
 \section{Results}\label{sec:results}
 
-\subsection{Reproduction of the NYC scenario (T1-01, T7-01)}\label{sec:res-t1}
+\subsection{Reproduction of the NYC Scenario (T1-01, T7-01)}\label{sec:res-t1}
 \Cref{tab:t101} and \cref{fig:t101} compare our recomputation with the spreadsheet. The BAU goal and
 emissions match in all 45 years (maximum relative error $4.3\times10^{-16}$) at the sheet's rate
 $r=0.0113$ (raw value 0.011297). The sheet computes tokens with $|E_t-G_t|$, so it issues tokens in
@@ -347,7 +347,7 @@ at the stated 4.94\% and 4.48\% rates, the US-aligned path never reaches the goa
 markers). The recomputed US-aligned path starts from the observed 2023 value and stays above its goal.}\label{fig:t101}
 \end{figure}
 
-\subsection{Misuse cases and ablation (T1-02, T2-02)}\label{sec:res-sec}
+\subsection{Misuse Cases and Ablation (T1-02, T2-02)}\label{sec:res-sec}
 \Cref{tab:t102} lists the weakest outcome per case over all attempts (40 attempts in total). Both
 systems block the same nine T4 cases and detect the deleted document (T4-10). Neither blocks a
 leaked certifier key (T4-08) or undeclared collusion (T4-09): the inflated verification raised the
@@ -382,7 +382,7 @@ re-entrancy case: the attacker contract's callback tried once to call \fn{approv
 mint and was stopped by the lock. Three Hypothesis properties and a stateful machine checking
 $\sum$ balances $+$ retired $=$ minted ran 200 examples each with no failure.
 
-\subsection{Certifier assignment (T1-04)}
+\subsection{Certifier Assignment (T1-04)}
 \Cref{tab:t104} and \cref{fig:t104} compare round-robin with uniform random choice. Random choice
 assigns the affiliated certifier C4 to its own entity in 56, 53 and 44 of 1,000 projects
 (51.0~$\pm$~6.2; 95\% CI 35.5 to 66.5); the contract assigns it 0 times in all three seeds, and
@@ -402,7 +402,7 @@ assignment sequence as the Python model in all three seeds.
 entity~1 and receives fewer projects under round-robin because it is skipped for that entity.}\label{fig:t104}
 \end{figure}
 
-\subsection{CI sensitivity and exactness (T2-01, T1-03)}
+\subsection{CI Sensitivity and Exactness (T2-01, T1-03)}
 \Cref{fig:t201} shows the largest CI change per factor group on three project profiles (base CI
 4,771, 7,284 and 9,295 bps; 46 settings each). Changing one objective AHP weight by $\pm$20\% (with
 renormalisation) moves the CI by at most 93 bps; subjective weights move it by 0 bps because each
@@ -418,7 +418,7 @@ in every case; the error against the real-valued CI has mean 0.500~$\pm$~0.289 b
 \caption{T2-01: largest $|\Delta\mathrm{CI}|$ per factor and profile. The dashed line is the H4
 bound for AHP weights; the completeness flip (635 bps) is omitted for scale.}\label{fig:t201}
 \end{figure}
-\subsection{Gas cost (T5-01, T5-03, T2-03)}\label{sec:res-chain}
+\subsection{Gas Cost (T5-01, T5-03, T2-03)}\label{sec:res-chain}
 \Cref{tab:t501} and \cref{fig:t501} compare measured gas with the Week~4 estimates over 10 calls at
 each of four registry sizes ($n=40$ per row). The mean gas of every function at $N=10$ and $N=1{,}000$
 differs by at most 0.03\%, so the cost does not grow with the number of stored projects. Thirteen of 16
@@ -459,7 +459,7 @@ $n=1{,}000$ over four functions with 250 commits each) with \fn{synchronous\_com
 \fn{fsync} on, well inside the 20 ms bound. Two earlier full runs on the same laptop gave medians of
 1.76 and 2.88 ms, so the median varies by a factor of 2.5 between runs. The Sepolia side was not run, so no chain latency
 and no chain-to-DB ratio is reported.
-\subsection{End-to-end and robustness (T6-01, T7)}\label{sec:res-e2e}
+\subsection{End-to-End and Robustness (T6-01, T7)}\label{sec:res-e2e}
 Three fresh scripted runs on Anvil each rebuilt the parameters, deployed the contracts and processed
 the $N=10$ workload. All nine checks passed in every run (27/27): 10 \fn{ProjectRegistered}, 9
 \fn{CreditsIssued} (one project rejected at validation), 1 \fn{Revoked}, at least 4
@@ -480,7 +480,7 @@ while a certifier who verifies the full baseline with maximum scores gains 2,198
 % =====================================================================
 \section{Discussion}\label{sec:discussion}
 
-\subsection{Hypotheses: expected vs.\ observed}
+\subsection{Hypotheses: Expected vs.\ Observed}
 \Cref{tab:verdict} gives the verdicts under the Week~4 criteria. Five hypotheses are supported, H5
 is rejected and H6 is inconclusive.
 
@@ -490,7 +490,7 @@ is rejected and H6 is inconclusive.
 \fittab{tables/Tab_hypotheses.tex}
 \end{table}
 
-\subsection{Is the result good?}
+\subsection{Is the Result Good?}
 \emph{Against the baseline.} The contracts and the database block the same ten T4 cases, so the
 benefit of the chain in RQ1 is narrow: it removes the administrator as a single point of trust (A1,
 A2). The database matches that only with an external anchor that someone must keep, plus a
@@ -517,7 +517,7 @@ self-reported criteria are worth up to 1,340 bps to a dishonest entity. At 10 gw
 costs about 0.009 ETH, small next to the value of a credit batch, but the remaining risk is the
 certifier: T7-02 shows a corrupt certifier gains 42 times more CI than a gaming entity.
 
-\subsection{Error analysis}
+\subsection{Error Analysis}
 Three cases explain the misses. (1) T4-08 and T4-09 succeed because the contract cannot tell an
 honest verification from a dishonest one signed by the right key; detection depends on later audit
 and \fn{revoke}, which burned the full inflated reward in our runs; revoking the key's role then stops it
