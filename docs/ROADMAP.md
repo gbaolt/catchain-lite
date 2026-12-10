@@ -8,7 +8,7 @@ Live todo list and milestone tracker for CATchain-Lite. Update checkboxes as eac
 | --- | --- | --- | --- |
 | `Bảo` | Member 2 (Developer) | `apps/chain`, `apps/web` (Paper-first), CI, `T5` benchmarks, `scripts/e2e.py`, Sepolia deploys | `Minh+Dũng` (chain/E2E) |
 | `Đăng` | Member 3 (Data & Simulation) | `apps/analysis` (Steps 1 to 3), `packages/params`, `T1-01`, `T2-01`, `T7-01`, `T7-02`, `T1-04` | `Minh+Dũng` (Python analysis) |
-| `Minh+Dũng` | Members 1 + 4 (Testing, Baseline, Report) | `apps/baseline` (PostgreSQL 16 + audit log), `T3`, `T4`, static analysis, `T1-02`, `T1-03`, `T2-02`, `T2-03`, `T6` checklist, lecturer follow-ups, report, slides, demo | `Bảo` (contract/DApp fixes) |
+| `Minh+Dũng` | Members 1 + 4 (Testing, Baseline, Report) | `apps/baseline` (PostgreSQL 16 + audit log), `T3`, `T4`, static analysis, `T1-02`, `T1-03`, `T2-02`, `T2-03`, `T6` checklist, report, slides, demo | `Bảo` (contract/DApp fixes) |
 
 ## Milestones
 
@@ -23,7 +23,6 @@ Live todo list and milestone tracker for CATchain-Lite. Update checkboxes as eac
 ## Immediate and ongoing (starting 10/12)
 
 - [ ] `[All]` Claim SepoliaETH daily across 4 test accounts (target >= 0.18 ETH at 3 gwei, buffer to 0.59 ETH at 10 gwei; fallback per Risk R1: cut `T5-02` to 20 tx/fn)
-- [ ] `[Minh+Dũng]` Confirm lecturer open questions (Week 3 feedback response, Week 7 defense slot, local vs Sepolia DApp demo requirement, `T1-02` scope)
 
 ## Phase 0: Repository, tooling, and CI (10/12)
 
