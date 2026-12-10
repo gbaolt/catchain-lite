@@ -100,7 +100,9 @@ def previewIssuance(criteria: uint256[10], base: uint256) -> (uint256, uint256, 
     for i: uint256 in range(10):
         assert criteria[i] <= SCALE, "score > 10000"
         packed |= criteria[i] << (16 * i)
-    ci: uint256 = self._ci(self.weights_packed, packed)
+    w: uint256 = self.weights_packed
+    assert w != 0, "weights not set"
+    ci: uint256 = self._ci(w, packed)
     reward: uint256 = base * ci // SCALE
     return ci, reward, base - reward
 

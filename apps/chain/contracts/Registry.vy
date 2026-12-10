@@ -251,7 +251,11 @@ def registerProject(year: uint256, expected_t: uint256, due_date: uint256, pdd_h
 @nonreentrant
 def assignCertifier(id: uint256):
     assert access_control.hasRole[MANAGER_ROLE][msg.sender], "access denied"
-    assert self.projects[id].state == REGISTERED, "bad state"
+    st: uint8 = self.projects[id].state
+    if st != REGISTERED:
+        # Reassignment: only an open project whose certifier lost its role.
+        assert st == ASSIGNED or st == VALIDATED or st == REPORTED, "bad state"
+        assert not access_control.hasRole[CERTIFIER_ROLE][self.projects[id].certifier], "bad state"
     entity: address = self.projects[id].entity
     n: uint256 = len(self.certs)
     start: uint256 = self.ptr
@@ -260,7 +264,8 @@ def assignCertifier(id: uint256):
         # Skip the entity, affiliated certifiers and keys whose role was revoked.
         if c != entity and not self.affiliated[c][entity] and access_control.hasRole[CERTIFIER_ROLE][c]:
             self.projects[id].certifier = c
-            self.projects[id].state = ASSIGNED
+            if st == REGISTERED:
+                self.projects[id].state = ASSIGNED
             self.ptr = (start + k + 1) % n
             log CertifierAssigned(id=id, certifier=c)
             return

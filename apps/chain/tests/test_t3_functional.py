@@ -371,3 +371,49 @@ def test_T3_35_issuance_before_weights_reverts(project, accts, spec, chain):
     fresh.ci.setWeights(w.obj, w.subj, w.alpha, w.beta, sender=fresh.manager)
     fresh.registry.approveIssuance(pid, sender=fresh.manager)
     assert fresh.ci.locked()
+
+
+def test_T3_36_reassign_after_revocation(system, spec, chain, accts):
+    reg = system.registry
+    spec.entity = ENT2
+    # REPORTED project: the report is kept and a new certifier verifies it.
+    pid, _ = lifecycle(system, spec, chain, stop_after="REPORTED", goal_target=GOAL)
+    old = account_of(system, reg.projects(pid).certifier)
+    with ape.reverts("bad state"):
+        reg.assignCertifier(pid, sender=system.manager)  # holder still has the role
+    reg.revokeRole(reg.CERTIFIER_ROLE(), old, sender=system.manager)
+    reg.assignCertifier(pid, sender=system.manager)
+    new = account_of(system, reg.projects(pid).certifier)
+    assert new.address != old.address and system.state(pid) == "REPORTED"
+    reg.verifyProject(pid, spec.baseline_t, spec.verified_t, spec.annual_t, h("v"), spec.scores, sender=new)
+    reg.approveIssuance(pid, sender=system.manager)
+    assert system.state(pid) == "ISSUED"
+    # ASSIGNED project: stays ASSIGNED with a new certifier.
+    spec.label = "assigned"
+    pid2, _ = lifecycle(system, spec, chain, stop_after="ASSIGNED", goal_target=GOAL)
+    holder = account_of(system, reg.projects(pid2).certifier)
+    reg.revokeRole(reg.CERTIFIER_ROLE(), holder, sender=system.manager)
+    reg.assignCertifier(pid2, sender=system.manager)
+    assert system.state(pid2) == "ASSIGNED"
+    assert reg.projects(pid2).certifier not in (old.address, holder.address)
+    # Closed projects cannot be reassigned.
+    reg.revokeRole(reg.CERTIFIER_ROLE(), new, sender=system.manager)
+    with ape.reverts("bad state"):
+        reg.assignCertifier(pid, sender=system.manager)
+
+
+def test_T3_37_unpacked_guard_and_lock_event(project, accts, spec, chain):
+    fresh = deploy_system(project, accts, ci_name="CredibilityIndexUnpacked", set_weights=False)
+    pid, _ = lifecycle(fresh, spec, chain, stop_after="VERIFIED", goal_target=GOAL)
+    with ape.reverts("weights not set"):
+        fresh.registry.approveIssuance(pid, sender=fresh.manager)
+    w = fresh.weights
+    fresh.ci.setWeights(w.obj, w.subj, w.alpha, w.beta, sender=fresh.manager)
+    rx = fresh.registry.approveIssuance(pid, sender=fresh.manager)
+    assert len(rx.decode_logs(fresh.ci.WeightsLocked)) == 1
+
+
+def test_T3_38_preview_before_weights_reverts(project, accts):
+    fresh = deploy_system(project, accts, set_weights=False)
+    with ape.reverts("weights not set"):
+        fresh.ci.previewIssuance([5000] * 10, 1000)
