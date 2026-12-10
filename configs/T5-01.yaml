@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T5-01
+hypothesis: H5
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/chain_experiments.py t5-01
+data: "workload_N10 projects, N in {1, 10, 100, 1000} stored projects"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "10 calls per function per N"
+metric: "gas_used vs Table B3 estimate"
+baseline: "Week 4 Table B3"
+network: anvil-31337

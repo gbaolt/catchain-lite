@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T2-02
+hypothesis: H1
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/chain_experiments.py t2-02
+data: "T4 cases on Registry, RegistryB1, RegistryB2"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "1 attempt set per case per build"
+metric: "cases blocked; CI of a gamed report"
+baseline: "full design"
+network: anvil-31337

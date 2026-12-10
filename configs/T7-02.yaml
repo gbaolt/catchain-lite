@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T7-02
+hypothesis: exploratory
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/analysis_experiments.py t7-02
+data: "workload_N1000"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "seed 355"
+metric: "CI and reward gain of gaming"
+baseline: "honest report"
+network: offline

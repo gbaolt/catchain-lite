@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T5-02
+hypothesis: H6
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/baseline_experiments.py t5-02-db (Sepolia side not run)
+data: "1,000 commits over 4 functions"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "1 run"
+metric: "commit latency (ms)"
+baseline: "PostgreSQL commit"
+network: postgresql16

@@ -94,10 +94,10 @@ def fig_t2_01() -> None:
         ax.barh(y + (k - 1) * h, vals, h, color=COLORS[k + 2], label=f"{prof} profile", hatch=["", "//", ".."][k],
                 edgecolor="white")
     ax.axvline(100, color=GREY, linestyle="--", linewidth=0.8)
-    ax.text(101, len(groups) - 0.45, "H4 bound 100 bps", fontsize=6.5, color=GREY)
+    ax.text(104, len(groups) - 0.75, "H4 bound (100 bps)", fontsize=6.5, color=GREY)
     ax.set_yticks(y, [g[1] for g in groups])
     ax.set_xlabel("max |ΔCI| (bps)")
-    ax.legend(loc="lower right")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=3, columnspacing=1.0)
     save(fig, "Fig_T2-01_sensitivity")
 
 
@@ -116,7 +116,7 @@ def fig_t5_01() -> None:
         for est, h in g[g.function == fn].groupby("estimated_gas"):
             warm = fn in ("safeTransferFrom", "retire") and est < 50_000
             rows.append((fn + (" (warm)" if warm else ""), est, h.gas_used.astype(float).mean(), h.gas_used.astype(float).std()))
-    fig, ax = setup("double", 0.36)
+    fig, ax = setup("lncs", 0.34)
     x = np.arange(len(rows))
     w = 0.4
     est = np.array([r[1] for r in rows]) / 1000

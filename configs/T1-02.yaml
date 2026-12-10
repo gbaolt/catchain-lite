@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T1-02
+hypothesis: H1
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/chain_experiments.py t1-02; baseline_experiments.py t1-02
+data: "misuse cases T4-01..T4-12, A1, A2"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "1 attempt set per case per system"
+metric: "outcome blocked/detected/not_blocked"
+baseline: "PostgreSQL 16 + hash-chained audit log"
+network: anvil-31337

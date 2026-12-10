@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T7-01
+hypothesis: H3
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/analysis_experiments.py t7-01
+data: "US 2023 start drawn from N(E_2023, 3%); 3 BAU rate windows"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "seeds 1000..1999"
+metric: "2050 gap; crossings"
+baseline: "point estimate 290,288 t"
+network: offline

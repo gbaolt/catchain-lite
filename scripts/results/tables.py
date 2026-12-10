@@ -52,13 +52,19 @@ def pm(m: float, sd: float, nd: int = 0) -> str:
     return f"{m:,.{nd}f} ± {sd:,.{nd}f}"
 
 
+_TEX = [("\\", r"\textbackslash{}"), ("&", r"\&"), ("%", r"\%"), ("_", r"\_"), ("#", r"\#"),
+        ("±", r"$\pm$"), ("≤", r"$\le$"), ("≥", r"$\ge$"), ("×", r"$\times$"), ("Δ", r"$\Delta$"),
+        ("→", r"$\to$"), ("−", "$-$"), ("≠", r"$\neq$"), ("≈", r"$\approx$"), ("↔", r"$\leftrightarrow$"),
+        ("α", r"$\alpha$"), ("·", r"$\cdot$")]
+
+
 def tex_escape(s: str) -> str:
-    s = str(s)
-    for a, b in [("\\", r"\textbackslash{}"), ("&", r"\&"), ("%", r"\%"), ("_", r"\_"), ("#", r"\#"),
-                 ("±", r"$\pm$"), ("≤", r"$\le$"), ("≥", r"$\ge$"), ("×", r"$\times$"), ("Δ", r"$\Delta$"),
-                 ("→", r"$\to$"), ("−", "$-$")]:
-        s = s.replace(a, b)
-    return s
+    """Escape text for LaTeX; segments already inside $...$ are left as math."""
+    parts = str(s).split("$")
+    for i in range(0, len(parts), 2):
+        for a, b in _TEX:
+            parts[i] = parts[i].replace(a, b)
+    return "$".join(parts)
 
 
 def emit(stem: str, numeric: pd.DataFrame | None, display: pd.DataFrame, align: str | None = None) -> None:
@@ -267,9 +273,9 @@ def t1_04() -> None:
         num.append(dict(method=meth, conflicts_mean=c["mean"], conflicts_sd=c["sd"], conflicts_ci_low=c["ci_low"],
                         conflicts_ci_high=c["ci_high"], spread_mean=s["mean"], spread_max=g[g.metric == "spread_non_affiliated"].value.max(), seeds=c["n"]))
         ci_txt = "--" if c["sd"] == 0 else f"[{c['ci_low']:.1f}, {c['ci_high']:.1f}]"
-        disp.append({"Method": label, "Seeds": c["n"], "Conflicts per 1,000 (per seed)": per_seed,
+        disp.append({"Method": label, "Seeds": c["n"], "Conflicts (per seed)": per_seed,
                      "Mean ± SD": pm(c["mean"], c["sd"], 1), "95% CI": ci_txt,
-                     "Max spread C1–C3": int(g[g.metric == "spread_non_affiliated"].value.max())})
+                     "Spread C1–C3": int(g[g.metric == "spread_non_affiliated"].value.max())})
     emit("Tab_T1-04_assignment", pd.DataFrame(num), pd.DataFrame(disp), "lrrrrr")
     same = None
     if asg is not None:
@@ -353,7 +359,7 @@ def t5_01() -> None:
     n = pd.DataFrame(num)
     emit("Tab_T5-01_gas", n, pd.DataFrame(disp), "lrrrrrr")
     VERDICTS["H5"] = dict(within=int((n.dev_vs_estimate.abs() <= 0.25).sum()), total=len(n),
-                          max_n_diff=float(n.n10_vs_n1000.abs().max()),
+                          max_n_diff=float(n.n10_vs_n1000.abs().max()), max_ratio=float((n["mean"] / n["estimated"]).max()),
                           outside=n[n.dev_vs_estimate.abs() > 0.25][["function", "dev_vs_estimate"]].to_dict("records"))
 
     life = read("T5-03_lifecycle.csv")
@@ -423,28 +429,28 @@ def t7() -> None:
         s = summ(gap)
         p = gap.quantile([0.025, 0.5, 0.975]).tolist()
         num.append(dict(item="mc_gap_2050_t", **s, p2_5=p[0], p50=p[1], p97_5=p[2], crossings=int(cross)))
-        disp.append({"Experiment": "T7-01 Monte Carlo, US 2023 start ±3% (1,000 seeds)",
+        disp.append({"Experiment": "T7-01 US start ±3%, 1,000 draws",
                      "Metric": "2050 gap (t)", "Mean ± SD": pm(s["mean"], s["sd"]),
                      "2.5 / 50 / 97.5 pct": f"{p[0]:,.0f} / {p[1]:,.0f} / {p[2]:,.0f}",
-                     "Note": f"{int(cross)} of {s['n']} draws cross"})
+                     "Note or 95% CI": f"{int(cross)} of {s['n']:,} cross"})
         VERDICTS["H3b"] = dict(cross=int(cross), n=s["n"])
     if win is not None:
         for cfg, g in win.groupby("config_id", sort=False):
             kv = g.set_index("metric")["value"]
-            disp.append({"Experiment": f"T7-01 BAU rate window {cfg.split('_', 1)[1].replace('_', '–')}",
+            disp.append({"Experiment": f"T7-01 BAU window {cfg.split('_', 1)[1].replace('_', '–')}",
                          "Metric": "BAU 2050 gap (t)", "Mean ± SD": f"{float(kv['gap_2050_t']):,.0f}",
-                         "2.5 / 50 / 97.5 pct": "--", "Note": f"r = {float(kv['rate_raw']):.4f}"})
+                         "2.5 / 50 / 97.5 pct": "--", "Note or 95% CI": f"r = {float(kv['rate_raw']):.4f}"})
     if gm is not None:
-        for meth, label in [("gamed_entity_all_disclosed", "T7-02 entity discloses all 6 items"),
-                            ("gamed_certifier_full_verify_max_scores", "T7-02 certifier verifies 100%, max scores")]:
+        for meth, label in [("gamed_entity_all_disclosed", "T7-02 entity discloses 6/6"),
+                            ("gamed_certifier_full_verify_max_scores", "T7-02 certifier inflates")]:
             for met, unit in [("ci_gain_bps", "CI gain (bps)"), ("reward_gain_pct", "Reward gain (%)")]:
                 v = gm[(gm.method == meth) & (gm.metric == met)].value.astype(float)
                 s = summ(v)
                 num.append(dict(item=f"{meth}:{met}", **s))
                 disp.append({"Experiment": label if met == "ci_gain_bps" else "", "Metric": unit,
                              "Mean ± SD": pm(s["mean"], s["sd"], 1),
-                             "2.5 / 50 / 97.5 pct": "{:.1f} / {:.1f} / {:.1f}".format(*v.quantile([0.025, 0.5, 0.975]).tolist()),
-                             "Note": f"n = {s['n']:,}, 95% CI [{s['ci_low']:.1f}, {s['ci_high']:.1f}]"})
+                             "2.5 / 50 / 97.5 pct": "{:,.1f} / {:,.1f} / {:,.1f}".format(*v.quantile([0.025, 0.5, 0.975]).tolist()),
+                             "Note or 95% CI": f"[{s['ci_low']:.1f}, {s['ci_high']:.1f}]"})
     emit("Tab_T7_robustness", pd.DataFrame(num), pd.DataFrame(disp), "llrrr")
 
 
@@ -489,10 +495,9 @@ def hypotheses() -> None:
         v = V["H5"]
         pk = V.get("H5_packing", 0)
         ok = v["within"] == v["total"] and v.get("lifecycle_max", 1e9) <= 900_000 and v["max_n_diff"] < 0.01 and pk >= 20_000
-        part = v["within"] >= v["total"] - 3 and v.get("lifecycle_max", 1e9) <= 900_000 and v["max_n_diff"] < 0.01
         add("H5", "Gas is bounded and does not grow with N", "±25% of Table B3; lifecycle ≤ 900k; N effect < 1%; packing ≥ 20k",
-            f"{v['within']}/{v['total']} within ±25%; lifecycle ≤ {v.get('lifecycle_max', 0):,.0f}; N effect ≤ {v['max_n_diff']:.2%}; packing saves {pk:,.0f}",
-            "Supported" if ok else ("Partly supported" if part else "Rejected"), "Tab_T5-01_gas, Tab_T5-03_lifecycle, Tab_T2-03_packing")
+            f"{v['within']}/{v['total']} within ±25% (max {v['max_ratio']:.2f}× est.); lifecycle ≤ {v.get('lifecycle_max', 0):,.0f}; N effect ≤ {v['max_n_diff']:.2%}; packing saves {pk:,.0f}",
+            "Supported" if ok else "Rejected", "Tab_T5-01_gas, Tab_T5-03_lifecycle, Tab_T2-03_packing")
     if "H6" in V:
         v = V["H6"]
         add("H6", "Sepolia confirms in ≤ 24 s, DB ≤ 20 ms", "chain median 7–15 s; DB median ≤ 20 ms; ratio ≥ 300×",
@@ -505,7 +510,7 @@ def hypotheses() -> None:
             f"max {v['max_err']:.4f} bps on {v['n']:,} inputs; {v['violations']} violations",
             "Supported" if ok else "Rejected", "Tab_T1-03_ci_error")
     df = pd.DataFrame(rows)
-    emit("Tab_hypotheses", df, df[["H", "Week 4 expectation", "Observed", "Verdict"]], "lp{3.6cm}p{4.6cm}l")
+    emit("Tab_hypotheses", df, df[["H", "Week 4 expectation", "Observed", "Verdict"]], "@{}lp{4.1cm}p{5.4cm}l@{}")
     (PROC / "verdicts.json").write_text(json.dumps(VERDICTS, indent=2, default=str), encoding="utf-8")
 
 
