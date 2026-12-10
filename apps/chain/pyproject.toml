@@ -13,3 +13,10 @@ dependencies = [
     "snekmate>=0.1",
     "vyper==0.4.3",
 ]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/catchain_chain"]
