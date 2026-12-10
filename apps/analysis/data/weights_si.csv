@@ -1,0 +1,11 @@
+type,criterion,weight
+objective,crr,0.391
+objective,timeliness,0.164
+objective,fulfillment,0.214
+objective,completeness,0.127
+objective,transparency,0.104
+subjective,innovation,0.245
+subjective,alignment,0.137
+subjective,community,0.134
+subjective,consistency,0.159
+subjective,long_term,0.325

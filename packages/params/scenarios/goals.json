@@ -1,0 +1,126 @@
+{
+  "divisor": 1000,
+  "goals": [
+    {
+      "account": 5,
+      "entity": "ent1",
+      "target_t": 9437,
+      "year": 2027
+    },
+    {
+      "account": 5,
+      "entity": "ent1",
+      "target_t": 8971,
+      "year": 2028
+    },
+    {
+      "account": 5,
+      "entity": "ent1",
+      "target_t": 8528,
+      "year": 2029
+    },
+    {
+      "account": 5,
+      "entity": "ent1",
+      "target_t": 8107,
+      "year": 2030
+    },
+    {
+      "account": 6,
+      "entity": "ent2",
+      "target_t": 9437,
+      "year": 2027
+    },
+    {
+      "account": 6,
+      "entity": "ent2",
+      "target_t": 8971,
+      "year": 2028
+    },
+    {
+      "account": 6,
+      "entity": "ent2",
+      "target_t": 8528,
+      "year": 2029
+    },
+    {
+      "account": 6,
+      "entity": "ent2",
+      "target_t": 8107,
+      "year": 2030
+    },
+    {
+      "account": 7,
+      "entity": "ent3",
+      "target_t": 9437,
+      "year": 2027
+    },
+    {
+      "account": 7,
+      "entity": "ent3",
+      "target_t": 8971,
+      "year": 2028
+    },
+    {
+      "account": 7,
+      "entity": "ent3",
+      "target_t": 8528,
+      "year": 2029
+    },
+    {
+      "account": 7,
+      "entity": "ent3",
+      "target_t": 8107,
+      "year": 2030
+    },
+    {
+      "account": 8,
+      "entity": "ent4",
+      "target_t": 9437,
+      "year": 2027
+    },
+    {
+      "account": 8,
+      "entity": "ent4",
+      "target_t": 8971,
+      "year": 2028
+    },
+    {
+      "account": 8,
+      "entity": "ent4",
+      "target_t": 8528,
+      "year": 2029
+    },
+    {
+      "account": 8,
+      "entity": "ent4",
+      "target_t": 8107,
+      "year": 2030
+    },
+    {
+      "account": 9,
+      "entity": "ent5",
+      "target_t": 9437,
+      "year": 2027
+    },
+    {
+      "account": 9,
+      "entity": "ent5",
+      "target_t": 8971,
+      "year": 2028
+    },
+    {
+      "account": 9,
+      "entity": "ent5",
+      "target_t": 8528,
+      "year": 2029
+    },
+    {
+      "account": 9,
+      "entity": "ent5",
+      "target_t": 8107,
+      "year": 2030
+    }
+  ],
+  "method": "target_t = round(G_t / 1000) for every entity; G_t from Suppl. Eq. 2 with E0 = 16,210,000 t"
+}

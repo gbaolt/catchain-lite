@@ -1,0 +1,324 @@
+[
+  {
+    "emissions_t": 16210000.0,
+    "gap_t": 0.0,
+    "goal_t": 16210000.0,
+    "observed": true,
+    "year": 2005
+  },
+  {
+    "emissions_t": 16070000.0,
+    "gap_t": 59383.0,
+    "goal_t": 16010617.0,
+    "observed": true,
+    "year": 2006
+  },
+  {
+    "emissions_t": 16410000.0,
+    "gap_t": 596313.589,
+    "goal_t": 15813686.411,
+    "observed": true,
+    "year": 2007
+  },
+  {
+    "emissions_t": 15700000.0,
+    "gap_t": 80821.932,
+    "goal_t": 15619178.068,
+    "observed": true,
+    "year": 2008
+  },
+  {
+    "emissions_t": 15290000.0,
+    "gap_t": 0.0,
+    "goal_t": 15427062.178,
+    "observed": true,
+    "year": 2009
+  },
+  {
+    "emissions_t": 15890000.0,
+    "gap_t": 652690.687,
+    "goal_t": 15237309.313,
+    "observed": true,
+    "year": 2010
+  },
+  {
+    "emissions_t": 15320000.0,
+    "gap_t": 270109.592,
+    "goal_t": 15049890.408,
+    "observed": true,
+    "year": 2011
+  },
+  {
+    "emissions_t": 15090000.0,
+    "gap_t": 225223.244,
+    "goal_t": 14864776.756,
+    "observed": true,
+    "year": 2012
+  },
+  {
+    "emissions_t": 15080000.0,
+    "gap_t": 398059.998,
+    "goal_t": 14681940.002,
+    "observed": true,
+    "year": 2013
+  },
+  {
+    "emissions_t": 14980000.0,
+    "gap_t": 478647.86,
+    "goal_t": 14501352.14,
+    "observed": true,
+    "year": 2014
+  },
+  {
+    "emissions_t": 15280000.0,
+    "gap_t": 957014.491,
+    "goal_t": 14322985.509,
+    "observed": true,
+    "year": 2015
+  },
+  {
+    "emissions_t": 15580000.0,
+    "gap_t": 1433187.213,
+    "goal_t": 14146812.787,
+    "observed": true,
+    "year": 2016
+  },
+  {
+    "emissions_t": 15560000.0,
+    "gap_t": 1587193.01,
+    "goal_t": 13972806.99,
+    "observed": true,
+    "year": 2017
+  },
+  {
+    "emissions_t": 13940000.0,
+    "gap_t": 139058.536,
+    "goal_t": 13800941.464,
+    "observed": true,
+    "year": 2018
+  },
+  {
+    "emissions_t": 14060000.0,
+    "gap_t": 428810.116,
+    "goal_t": 13631189.884,
+    "observed": true,
+    "year": 2019
+  },
+  {
+    "emissions_t": 10850000.0,
+    "gap_t": 0.0,
+    "goal_t": 13463526.248,
+    "observed": true,
+    "year": 2020
+  },
+  {
+    "emissions_t": 12370000.0,
+    "gap_t": 0.0,
+    "goal_t": 12789657.58,
+    "observed": true,
+    "year": 2021
+  },
+  {
+    "emissions_t": 12600000.0,
+    "gap_t": 442151.504,
+    "goal_t": 12157848.496,
+    "observed": true,
+    "year": 2022
+  },
+  {
+    "emissions_t": 12590000.0,
+    "gap_t": 1032749.22,
+    "goal_t": 11557250.78,
+    "observed": true,
+    "year": 2023
+  },
+  {
+    "emissions_t": 11968054.0,
+    "gap_t": 981731.409,
+    "goal_t": 10986322.591,
+    "observed": false,
+    "year": 2024
+  },
+  {
+    "emissions_t": 11376832.132,
+    "gap_t": 933233.877,
+    "goal_t": 10443598.255,
+    "observed": false,
+    "year": 2025
+  },
+  {
+    "emissions_t": 10814816.625,
+    "gap_t": 887132.124,
+    "goal_t": 9927684.502,
+    "observed": false,
+    "year": 2026
+  },
+  {
+    "emissions_t": 10280564.684,
+    "gap_t": 843307.797,
+    "goal_t": 9437256.887,
+    "observed": false,
+    "year": 2027
+  },
+  {
+    "emissions_t": 9772704.788,
+    "gap_t": 801648.391,
+    "goal_t": 8971056.397,
+    "observed": false,
+    "year": 2028
+  },
+  {
+    "emissions_t": 9289933.172,
+    "gap_t": 762046.961,
+    "goal_t": 8527886.211,
+    "observed": false,
+    "year": 2029
+  },
+  {
+    "emissions_t": 8831010.473,
+    "gap_t": 724401.841,
+    "goal_t": 8106608.632,
+    "observed": false,
+    "year": 2030
+  },
+  {
+    "emissions_t": 8435381.204,
+    "gap_t": 693485.204,
+    "goal_t": 7741896.0,
+    "observed": false,
+    "year": 2031
+  },
+  {
+    "emissions_t": 8057476.126,
+    "gap_t": 662417.067,
+    "goal_t": 7395059.059,
+    "observed": false,
+    "year": 2032
+  },
+  {
+    "emissions_t": 7696501.196,
+    "gap_t": 632740.782,
+    "goal_t": 7063760.413,
+    "observed": false,
+    "year": 2033
+  },
+  {
+    "emissions_t": 7351697.942,
+    "gap_t": 604393.995,
+    "goal_t": 6747303.947,
+    "observed": false,
+    "year": 2034
+  },
+  {
+    "emissions_t": 7022341.874,
+    "gap_t": 577317.144,
+    "goal_t": 6445024.73,
+    "observed": false,
+    "year": 2035
+  },
+  {
+    "emissions_t": 6707740.958,
+    "gap_t": 551453.336,
+    "goal_t": 6156287.622,
+    "observed": false,
+    "year": 2036
+  },
+  {
+    "emissions_t": 6407234.163,
+    "gap_t": 526748.227,
+    "goal_t": 5880485.937,
+    "observed": false,
+    "year": 2037
+  },
+  {
+    "emissions_t": 6120190.073,
+    "gap_t": 503149.906,
+    "goal_t": 5617040.167,
+    "observed": false,
+    "year": 2038
+  },
+  {
+    "emissions_t": 5846005.558,
+    "gap_t": 480608.79,
+    "goal_t": 5365396.767,
+    "observed": false,
+    "year": 2039
+  },
+  {
+    "emissions_t": 5584104.509,
+    "gap_t": 459077.517,
+    "goal_t": 5125026.992,
+    "observed": false,
+    "year": 2040
+  },
+  {
+    "emissions_t": 5333936.627,
+    "gap_t": 438510.844,
+    "goal_t": 4895425.783,
+    "observed": false,
+    "year": 2041
+  },
+  {
+    "emissions_t": 5094976.266,
+    "gap_t": 418865.558,
+    "goal_t": 4676110.708,
+    "observed": false,
+    "year": 2042
+  },
+  {
+    "emissions_t": 4866721.329,
+    "gap_t": 400100.381,
+    "goal_t": 4466620.948,
+    "observed": false,
+    "year": 2043
+  },
+  {
+    "emissions_t": 4648692.213,
+    "gap_t": 382175.884,
+    "goal_t": 4266516.33,
+    "observed": false,
+    "year": 2044
+  },
+  {
+    "emissions_t": 4440430.802,
+    "gap_t": 365054.404,
+    "goal_t": 4075376.398,
+    "observed": false,
+    "year": 2045
+  },
+  {
+    "emissions_t": 4241499.502,
+    "gap_t": 348699.967,
+    "goal_t": 3892799.535,
+    "observed": false,
+    "year": 2046
+  },
+  {
+    "emissions_t": 4051480.325,
+    "gap_t": 333078.208,
+    "goal_t": 3718402.116,
+    "observed": false,
+    "year": 2047
+  },
+  {
+    "emissions_t": 3869974.006,
+    "gap_t": 318156.305,
+    "goal_t": 3551817.701,
+    "observed": false,
+    "year": 2048
+  },
+  {
+    "emissions_t": 3696599.171,
+    "gap_t": 303902.902,
+    "goal_t": 3392696.268,
+    "observed": false,
+    "year": 2049
+  },
+  {
+    "emissions_t": 3530991.528,
+    "gap_t": 290288.052,
+    "goal_t": 3240703.476,
+    "observed": false,
+    "year": 2050
+  }
+]

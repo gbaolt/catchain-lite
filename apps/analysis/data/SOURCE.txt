@@ -1,0 +1,6 @@
+file: Data used for simulation.xlsx
+url: https://github.com/AdamXinlaiLiu/CATchain/blob/5bc457c03f2a9844ea2dec29c0b0d7e875078219/Data%20used%20for%20simulation.xlsx
+repository: https://github.com/AdamXinlaiLiu/CATchain
+commit: 5bc457c03f2a9844ea2dec29c0b0d7e875078219
+sha256: dc5d26662e8df8e0bb4bec615620ac689b8cc3b062de08ad910f9fb139284bc2
+downloaded: 2026-12-10
