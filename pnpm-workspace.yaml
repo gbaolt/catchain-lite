@@ -1,3 +1,8 @@
 packages:
   - apps/web
   - packages/*
+
+allowBuilds:
+  bufferutil: false
+  keccak: false
+  utf-8-validate: false

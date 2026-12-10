@@ -33,9 +33,9 @@ Live todo list and milestone tracker for CATchain-Lite. Update checkboxes as eac
 - [x] `[Bảo]` Confirm `uv run python scripts/doctor.py` passes on `Bảo`'s machine
 - [ ] `[Đăng]` Confirm `uv run python scripts/doctor.py` passes on `Đăng`'s machine
 - [ ] `[Minh+Dũng]` Confirm `uv run python scripts/doctor.py` passes on `Minh`'s and `Dũng`'s machines (including Docker + Ape/Anvil)
-- [ ] `[Bảo]` Populate remaining Python dependencies (`snekmate`, `pytest`, `hypothesis`, `ape-alchemy` in `apps/chain`; `openpyxl`, `pandas`, `numpy`, `matplotlib` in `apps/analysis`; `psycopg` in `apps/baseline`)
-- [ ] `[Bảo]` Smoke-test `wagmi` 2, `viem` 2, RainbowKit 2, `nuqs`, and `uisdk` install against React `19.3.1` in `apps/web`
-- [ ] `[Bảo]` Add `scripts/check.py` and `.github/workflows/ci.yml` (compile, pytest, ABI sync, web build on push)
+- [x] `[Bảo]` Populate remaining Python dependencies (`snekmate`, `pytest`, `hypothesis`, `ape-alchemy` in `apps/chain`; `openpyxl`, `pandas`, `numpy`, `matplotlib` in `apps/analysis`; `psycopg` in `apps/baseline`)
+- [x] `[Bảo]` Smoke-test `wagmi` 2, `viem` 2, RainbowKit 2, `nuqs`, and `uisdk` install against React `19.3.1` in `apps/web`
+- [x] `[Bảo]` Add `scripts/check.py` and `.github/workflows/ci.yml` (compile, pytest, ABI sync, web build on push)
 
 ## Week 5 parallel tracks (10 to 13/12, target M1)
 
