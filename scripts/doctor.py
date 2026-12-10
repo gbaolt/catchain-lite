@@ -12,6 +12,7 @@ class Tool:
     name: str
     command: tuple[str, ...]
     minimum: tuple[int, ...]
+    fallback: tuple[str, ...] | None = None
 
 
 CHAIN = ("uv", "run", "--package", "catchain-chain")
@@ -23,23 +24,35 @@ TOOLS = (
     Tool("pnpm", ("pnpm", "--version"), (9,)),
     Tool("git", ("git", "--version"), (2,)),
     Tool("anvil", ("anvil", "--version"), (0,)),
-    Tool("docker", ("docker", "--version"), (20,)),
+    Tool(
+        "docker",
+        ("docker", "--version"),
+        (20,),
+        ("wsl", "docker", "--version") if sys.platform == "win32" else None,
+    ),
     Tool("ape", (*CHAIN, "ape", "--version"), (0, 8)),
     Tool("vyper", (*CHAIN, "vyper", "--version"), (0, 4)),
 )
 
 
-def probe(tool: Tool) -> str | None:
-    if shutil.which(tool.command[0]) is None:
+def _run_probe(command: tuple[str, ...]) -> str | None:
+    if shutil.which(command[0]) is None:
         return None
     try:
-        out = subprocess.run(tool.command, capture_output=True, text=True, timeout=60)
+        out = subprocess.run(command, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return None
     if out.returncode != 0:
         return None
     match = re.search(r"\d+(?:\.\d+)+", out.stdout + out.stderr)
     return match.group(0) if match else None
+
+
+def probe(tool: Tool) -> str | None:
+    version = _run_probe(tool.command)
+    if version is None and tool.fallback is not None:
+        version = _run_probe(tool.fallback)
+    return version
 
 
 def main() -> int:
