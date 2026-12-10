@@ -396,6 +396,16 @@ def test_T3_36_reassign_after_revocation(system, spec, chain, accts):
     reg.assignCertifier(pid2, sender=system.manager)
     assert system.state(pid2) == "ASSIGNED"
     assert reg.projects(pid2).certifier not in (old.address, holder.address)
+    # VALIDATED project: stays VALIDATED and the entity can still report.
+    spec.label = "validated"
+    pid3, _ = lifecycle(system, spec, chain, stop_after="VALIDATED", goal_target=GOAL)
+    v_holder = account_of(system, reg.projects(pid3).certifier)
+    reg.revokeRole(reg.CERTIFIER_ROLE(), v_holder, sender=system.manager)
+    reg.assignCertifier(pid3, sender=system.manager)
+    assert system.state(pid3) == "VALIDATED"
+    assert reg.hasRole(reg.CERTIFIER_ROLE(), reg.projects(pid3).certifier)
+    reg.submitMonitoringReport(pid3, h("rep-validated"), spec.mask, sender=system.acct(spec.entity))
+    assert system.state(pid3) == "REPORTED"
     # Closed projects cannot be reassigned.
     reg.revokeRole(reg.CERTIFIER_ROLE(), new, sender=system.manager)
     with ape.reverts("bad state"):
