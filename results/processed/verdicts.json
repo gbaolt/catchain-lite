@@ -56,10 +56,10 @@
         "dev_vs_estimate": 0.4364166666666667
       }
     ],
-    "lifecycle_max": 905210.8
+    "lifecycle_max": 905248.8
   },
   "H6": {
-    "db_median_ms": 2.8834,
+    "db_median_ms": 4.35275,
     "chain": false
   },
   "T6": {

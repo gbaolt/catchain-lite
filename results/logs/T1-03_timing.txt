@@ -1,1 +1,1 @@
-10004 eth_call in 58.6 s
+10004 eth_call in 77.4 s

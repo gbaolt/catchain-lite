@@ -3,8 +3,8 @@ setWeights,55k,"51,552 ± 0",40,-6%,yes,+0.00%
 addCertifier,52k,"73,240 ± 6,277",40,+41%,no,+0.00%
 setAffiliation,47k,"51,049 ± 0",40,+9%,yes,+0.00%
 publishGoal,94k,"93,376 ± 3",40,-1%,yes,+0.00%
-registerProject,166k,"190,183 ± 5",40,+15%,yes,+0.00%
-assignCertifier,72k,"70,902 ± 5,195",40,-2%,yes,+0.02%
+registerProject,166k,"190,180 ± 7",40,+15%,yes,+0.01%
+assignCertifier,72k,"70,940 ± 5,195",40,-1%,yes,+0.02%
 validate,54k,"55,861 ± 10",40,+3%,yes,+0.02%
 submitMonitoringReport,133k,"125,136 ± 16,967",40,-6%,yes,+0.01%
 verifyProject,176k,"164,053 ± 8,573",40,-7%,yes,+0.01%
