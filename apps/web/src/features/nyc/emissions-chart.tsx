@@ -9,7 +9,7 @@ const PLOT_BOTTOM_INSET = 34
 const LABEL_BASELINE_INSET = 12
 const NARROW_LEFT = 36
 const WIDE_LEFT = 48
-const WIDE_MIN_WIDTH = 600
+export const WIDE_MIN_WIDTH = 600
 
 /**
  * X-axis years: the first, last observed and last years always show. Multiples
@@ -83,7 +83,8 @@ export function EmissionsChart({ series, width, height }: EmissionsChartProps) {
         y={top}
         width={round(right - observedX)}
         height={bottom - top}
-        fill="var(--muted)"
+        // Half strength in dark keeps the chart-3 line at 3:1 or more over the shade.
+        className="fill-muted dark:fill-muted/50"
       />
       {ticks.map((tick) => (
         <g key={tick}>

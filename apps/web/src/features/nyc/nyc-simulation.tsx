@@ -1,12 +1,12 @@
 "use client"
 
-import { useId } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { FileWarningIcon } from "lucide-react"
 
 import { EmptyState } from "@/components/query-states"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { EmissionsChart } from "@/features/nyc/emissions-chart"
+import { EmissionsChart, WIDE_MIN_WIDTH } from "@/features/nyc/emissions-chart"
 import {
   formatMegatonnes,
   getScenario,
@@ -139,6 +139,48 @@ function GapTable({ series }: { series: ScenarioSeries }) {
   )
 }
 
+/**
+ * Sizes the chart's viewBox to the figure width so axis text stays at 11px.
+ * Before the first measurement (server render, no ResizeObserver) it falls
+ * back to the two design sizes chosen by breakpoint.
+ */
+function ChartFigure({ series }: { series: ScenarioSeries }) {
+  const ref = useRef<HTMLElement>(null)
+  const [width, setWidth] = useState<number | null>(null)
+
+  useEffect(() => {
+    const figure = ref.current
+    if (figure === null || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(([entry]) => {
+      const measured = Math.round(entry.contentRect.width)
+      if (measured > 0) setWidth(measured)
+    })
+    observer.observe(figure)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <figure ref={ref} className="mt-[22px] mb-7 w-full min-w-0">
+      {width === null ? (
+        <>
+          <div className="hidden sm:block">
+            <EmissionsChart series={series} width={1360} height={290} />
+          </div>
+          <div className="sm:hidden">
+            <EmissionsChart series={series} width={358} height={236} />
+          </div>
+        </>
+      ) : (
+        <EmissionsChart
+          series={series}
+          width={width}
+          height={width >= WIDE_MIN_WIDTH ? 290 : 236}
+        />
+      )}
+    </figure>
+  )
+}
+
 /** NYC emissions simulation from pinned scenario files. Never reads a chain or RPC. */
 export function NycSimulation() {
   const [query, setQuery] = useDashboardQuery()
@@ -162,14 +204,7 @@ export function NycSimulation() {
         <>
           <FinalYearNumbers series={result.series} />
           <Legend lastObservedYear={result.series.lastObservedYear} />
-          <figure className="mt-[22px] mb-7 w-full">
-            <div className="hidden sm:block">
-              <EmissionsChart series={result.series} width={1360} height={290} />
-            </div>
-            <div className="sm:hidden">
-              <EmissionsChart series={result.series} width={358} height={236} />
-            </div>
-          </figure>
+          <ChartFigure series={result.series} />
           <GapTable series={result.series} />
         </>
       ) : (

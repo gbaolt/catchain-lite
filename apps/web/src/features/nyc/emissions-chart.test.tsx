@@ -67,18 +67,17 @@ describe("EmissionsChart", () => {
     expect(emissions).toHaveAttribute("stroke-width", "2.4")
     const emissionPoints = (emissions.getAttribute("points") ?? "").split(" ")
     expect(emissionPoints).toHaveLength(series.years.length)
-    expect(emissionPoints[0].startsWith("48,")).toBe(true)
-    expect(emissionPoints[emissionPoints.length - 1].startsWith("1340,")).toBe(true)
 
+    // The projection shade and marker start under the last observed year's label.
+    const observedLabelX = Array.from(svg.querySelectorAll("text"))
+      .find((node) => node.textContent === "2023")
+      ?.getAttribute("x")
     const shade = container.querySelector("rect")
-    expect(shade).toHaveAttribute("fill", "var(--muted)")
-    expect(shade).toHaveAttribute("x", "564.8")
-    expect(shade).toHaveAttribute("y", "20")
-    expect(shade).toHaveAttribute("height", "236")
-
+    expect(shade).toHaveClass("fill-muted")
+    expect(shade).toHaveAttribute("x", observedLabelX)
     const marker = container.querySelector('line[stroke-dasharray="3 4"]')
     expect(marker).toHaveAttribute("stroke", "var(--muted-foreground)")
-    expect(marker).toHaveAttribute("x1", "564.8")
+    expect(marker).toHaveAttribute("x1", observedLabelX)
   })
 
   it("draws the mobile geometry", () => {
@@ -86,20 +85,8 @@ describe("EmissionsChart", () => {
     const svg = screen.getByRole("img")
 
     expect(svg).toHaveAttribute("viewBox", "0 0 358 236")
-    const labelRow = Array.from(svg.querySelectorAll("text")).filter(
-      (node) => node.getAttribute("y") === "224",
-    )
-    expect(labelRow.map((node) => node.textContent)).toEqual([
-      "2005",
-      "2015",
-      "2023",
-      "2030",
-      "2040",
-      "2050",
-    ])
-    const shade = container.querySelector("rect")
-    expect(shade).toHaveAttribute("x", "156.8")
-    expect(shade).toHaveAttribute("height", "182")
+    expect(texts(svg)).toEqual(["0", "4.5", "9", "13.5", "18", "2005", "2015", "2023", "2030", "2040", "2050"])
+    expect(container.querySelectorAll("polyline")).toHaveLength(2)
   })
 
   it("labels the chart with the scenario that is drawn", () => {

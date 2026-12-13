@@ -80,6 +80,11 @@ describe("parseScenario", () => {
     expect(() => parseScenario("bau", [{ ...row, gap_t: 2.251 }])).not.toThrow()
   })
 
+  it("accepts every three-decimal value at the pinned magnitude", () => {
+    const big = { ...row, emissions_t: 17000000.001, goal_t: 17000000, gap_t: 0.001 }
+    expect(parseScenario("bau", [big]).years[0].emissionsMilliT).toBe(17_000_000_001)
+  })
+
   it("rejects a positive gap when emissions are under the goal", () => {
     expect(() => parseScenario("bau", [{ ...row, goal_t: 11, gap_t: 0.5 }])).toThrow(/gap_t/)
   })

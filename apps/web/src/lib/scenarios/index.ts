@@ -47,7 +47,8 @@ function toMilliTonnes(value: unknown, field: string, year: unknown): number {
     throw new Error(`${field} for ${String(year)} is not a non-negative number`)
   }
   const milli = Math.round(value * 1000)
-  if (Math.abs(value * 1000 - milli) > 1e-6 || !Number.isSafeInteger(milli)) {
+  // Exact for any decimal with at most three places: both sides are the nearest double.
+  if (milli / 1000 !== value || !Number.isSafeInteger(milli)) {
     throw new Error(`${field} for ${String(year)} has more than three decimals`)
   }
   return milli
