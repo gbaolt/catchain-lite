@@ -66,9 +66,9 @@ function CiHistory({ snapshot }: { snapshot: Snapshot }) {
         <h2 id="issuance-records-heading" className="mb-3.5 min-w-0 text-lg font-semibold sm:text-xl">
           Issuance records
         </h2>
-        <small className="text-xs text-muted-foreground">Newest first</small>
+        <small className="text-xs text-muted-foreground">Newest first · Credits in tCO₂e</small>
       </div>
-      <Table aria-labelledby="issuance-records-heading">
+      <Table aria-labelledby="issuance-records-heading" className="max-sm:[&_:is(td,th)]:px-1 max-sm:[&_:is(td,th):first-child]:pl-0 max-sm:[&_:is(td,th):last-child]:pr-0">
         <TableHeader>
           <TableRow>
             <TableHead scope="col" className="pl-0">
@@ -78,16 +78,16 @@ function CiHistory({ snapshot }: { snapshot: Snapshot }) {
               Block
             </TableHead>
             <TableHead scope="col" className={NUMERIC}>
-              Score (bps)
+              Score
             </TableHead>
             <TableHead scope="col" className={`${NUMERIC} ${WIDE_ONLY}`}>
               Percent
             </TableHead>
             <TableHead scope="col" className={NUMERIC}>
-              Reward (tCO₂e)
+              Reward
             </TableHead>
             <TableHead scope="col" className={NUMERIC}>
-              Buffer (locked, tCO₂e)
+              Buffer (locked)
             </TableHead>
             <TableHead scope="col" className={`${NUMERIC} pr-0`}>
               State
