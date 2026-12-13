@@ -183,7 +183,7 @@ test("CI history opens a project and Back to registry returns to its issuance ro
   await expect(page.locator(`#issuance-${id}`)).toBeInViewport()
 })
 
-test("the PDF check hashes the file in the browser and matches the registered PDD", async ({ page }) => {
+test("the PDF check hashes the file in the browser and matches the registered PDD", async ({ page }, testInfo) => {
   const { registered, labelPrefix } = ev()
   const k = 1 // project 2: an issued project whose PDD bytes the seed script knows
   const { id } = registered[k]
@@ -227,8 +227,22 @@ test("the PDF check hashes the file in the browser and matches the registered PD
   await input.setInputFiles({ name: "pdd.pdf", mimeType: "application/pdf", buffer: pdd })
   await expect(result.getByText("Match", { exact: true })).toBeVisible()
   await input.setInputFiles({ name: "other.pdf", mimeType: "application/pdf", buffer: other })
-  await expect(result.getByText("Mismatch", { exact: true })).toBeVisible()
+  const mismatch = result.locator('[data-slot="badge"]').filter({ hasText: /^Mismatch$/ })
+  await expect(mismatch).toBeVisible()
+  await expect(mismatch).toHaveAttribute("data-variant", "destructive")
   expect(leaks).toEqual([])
+
+  // The real mismatch outcome must read at 4.5:1 in both themes, on its muted result panel.
+  const measured: Record<string, string> = {}
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme })
+    await expectTheme(page, scheme)
+    const ratio = await textContrast(mismatch)
+    measured[scheme] = ratio.toFixed(2)
+    expect(ratio, `Mismatch in ${scheme} mode: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5)
+  }
+  mkdirSync(ARTIFACTS, { recursive: true })
+  writeFileSync(join(ARTIFACTS, `contrast-mismatch-${testInfo.project.name}.json`), JSON.stringify(measured, null, 2))
 })
 
 test("an RPC failure offers Retry and Retry recovers the same totals", async ({ page }) => {

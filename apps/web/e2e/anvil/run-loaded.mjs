@@ -8,15 +8,21 @@
 // 3. sync_abi.py regenerates packages/contracts/src from that deployment.
 // 4. Playwright builds the app and runs with 2 workers and no retries; CATCHAIN_EVIDENCE turns
 //    on the loaded specs and turns off the checks that need a missing deployment.
-// 5. Always: restores packages/contracts/src, deletes the deployment file and stops Anvil.
+// 5. Always: stops the running step and Anvil and waits for them to exit, then restores
+//    packages/contracts/src and deletes the deployment file.
+//
+// Interruptions: SIGINT (Ctrl+C), SIGTERM and SIGHUP run the same cleanup where the platform
+// delivers them to Node. Windows delivers only Ctrl+C, so a parent that started this script with
+// an IPC channel can also send the message "interrupt" (interrupt-check.mjs does).
 //
 // Only Anvil's public, well-known test mnemonic is used. Nothing here is committed.
 
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { createConnection } from "node:net"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+
+import { WINDOWS, alive, descendants, listening, until } from "./processes.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const WEB = resolve(HERE, "../..")
@@ -28,41 +34,66 @@ const DEPLOYMENT = join(ROOT, "apps/chain/deployments/31337.json")
 const EVIDENCE = join(WEB, "e2e/.artifacts/anvil-evidence.json")
 const GENERATED = ["abi.ts", "deployments.ts"].map((name) => join(ROOT, "packages/contracts/src", name))
 const MNEMONIC = "test test test test test test test test test test test junk"
+const EXIT_WAIT_MS = 15_000
 
-function portInUse(port) {
-  return new Promise((done) => {
-    const socket = createConnection({ host: "127.0.0.1", port })
-    socket.once("connect", () => (socket.destroy(), done(true)))
-    socket.once("error", () => done(false))
-  })
+/**
+ * Starts an owned process. On POSIX it leads its own process group, so stopping it also stops
+ * what it started (Playwright's next server). Windows has no groups; taskkill /t walks the tree.
+ */
+function start(command, args, options = {}) {
+  // pnpm is a .cmd shim on Windows, which only a shell can start. Its arguments here hold no
+  // paths, so the shell's unquoted join is safe; uv and anvil get their arguments as-is.
+  const shell = command === "pnpm" && WINDOWS
+  const child = spawn(command, args, { stdio: "inherit", shell, detached: !WINDOWS, ...options })
+  child.done = new Promise((done) => child.once("exit", (code, signal) => done({ code, signal })))
+  child.once("error", () => {}) // reported through run()'s own listener
+  return child
 }
 
-// The child running now, so a signal can stop it before files are restored.
-let active = null
+const exited = (child) => child.exitCode !== null || child.signalCode !== null
 
-/** Stops a child and everything it started: pnpm on Windows runs under a cmd shell. */
-function stopTree(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" })
-  else child.kill("SIGTERM")
+/**
+ * Stops an owned process and every process under it, and resolves once all of them have exited.
+ * The tree is read before the kill, because a killed parent no longer links to its children.
+ * Throws, naming the survivors, if any is still running after EXIT_WAIT_MS.
+ */
+async function stop(child) {
+  if (child.pid === undefined || exited(child)) return
+  const tree = [child.pid, ...descendants(child.pid)]
+  if (WINDOWS) {
+    const kill = spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { encoding: "utf-8" })
+    if (kill.status !== 0 && !exited(child)) throw new Error(`taskkill failed: ${kill.stderr.trim()}`)
+  } else {
+    signalGroup(child.pid, "SIGTERM")
+  }
+  const gone = () => exited(child) && tree.every((pid) => !alive(pid))
+  if (await until(gone, EXIT_WAIT_MS)) return
+  if (!WINDOWS) {
+    signalGroup(child.pid, "SIGKILL")
+    for (const pid of tree) if (alive(pid)) process.kill(pid, "SIGKILL")
+    if (await until(gone, 2_000)) return
+  }
+  throw new Error(`still running after ${EXIT_WAIT_MS / 1000} s: ${tree.filter(alive).join(", ")}`)
 }
 
-// pnpm is a .cmd shim on Windows, which only a shell can start. Its arguments here hold no paths,
-// so the shell's unquoted join is safe; uv and anvil are executables and get their arguments as-is.
-// Async, so signal handlers run while the child works.
-function run(command, args, options = {}) {
+function signalGroup(pid, signal) {
+  try {
+    process.kill(-pid, signal)
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error
+  }
+}
+
+let active = null // the step running now
+
+async function run(command, args, options = {}) {
   console.log(`\n$ ${command} ${args.join(" ")}`)
-  const shell = command === "pnpm" && process.platform === "win32"
-  return new Promise((done, fail) => {
-    const child = spawn(command, args, { stdio: "inherit", shell, ...options })
-    active = child
-    child.once("error", (error) => ((active = null), fail(error)))
-    child.once("exit", (code, signal) => {
-      active = null
-      if (code === 0) done()
-      else fail(new Error(`${command} exited with ${code ?? signal}`))
-    })
-  })
+  const child = start(command, args, options)
+  active = child
+  const failed = new Promise((_, fail) => child.once("error", fail))
+  const { code, signal } = await Promise.race([child.done, failed])
+  active = null
+  if (code !== 0) throw new Error(`${command} exited with ${code ?? signal}`)
 }
 
 async function waitForRpc(deadline = Date.now() + 20_000) {
@@ -85,42 +116,52 @@ async function waitForRpc(deadline = Date.now() + 20_000) {
 async function main() {
   // A server already on either port would serve a stale chain or a stale build.
   for (const port of [RPC_PORT, WEB_PORT]) {
-    if (await portInUse(port)) throw new Error(`port ${port} is in use; stop that process first`)
+    if (await listening(port)) throw new Error(`port ${port} is in use; stop that process first`)
   }
   if (existsSync(DEPLOYMENT)) throw new Error(`${DEPLOYMENT} already exists; move it aside first`)
 
   const saved = GENERATED.map((path) => [path, readFileSync(path)])
-  const anvil = spawn("anvil", ["--port", String(RPC_PORT), "--chain-id", "31337", "--accounts", "30", "--mnemonic", MNEMONIC, "--silent"], {
+  const anvil = start("anvil", ["--port", String(RPC_PORT), "--chain-id", "31337", "--accounts", "30", "--mnemonic", MNEMONIC, "--silent"], {
     stdio: "ignore",
   })
-  let restored = false
-  // Each step runs even if an earlier one throws (a locked file on Windows), so Anvil always stops.
-  const restore = () => {
-    if (restored) return true
-    restored = true
-    // Stop the running step first, so it cannot rewrite a file after it is restored.
-    const steps = [
-      ["stop the running step", () => active && stopTree(active)],
-      ...saved.map(([path, bytes]) => [`restore ${path}`, () => writeFileSync(path, bytes)]),
-      [`remove ${DEPLOYMENT}`, () => rmSync(DEPLOYMENT, { force: true })],
-      ["stop Anvil", () => stopTree(anvil)],
-    ]
-    const failed = []
-    for (const [name, step] of steps) {
-      try {
-        step()
-      } catch (error) {
-        failed.push(`${name}: ${error.message}`)
+
+  let cleanup = null
+  // Every step runs even if an earlier one fails. Processes stop first, so none can rewrite a
+  // file after it is restored.
+  const restore = () =>
+    (cleanup ??= (async () => {
+      const steps = [
+        ["stop the running step", () => active && stop(active)],
+        ["stop Anvil", () => stop(anvil)],
+        ...saved.map(([path, bytes]) => [`restore ${path}`, () => writeFileSync(path, bytes)]),
+        [`remove ${DEPLOYMENT}`, () => rmSync(DEPLOYMENT, { force: true })],
+      ]
+      const failed = []
+      for (const [name, step] of steps) {
+        try {
+          await step()
+        } catch (error) {
+          failed.push(`${name}: ${error.message}`)
+        }
       }
-    }
-    if (failed.length === 0) console.log("\nrestored packages/contracts/src, removed 31337.json, stopped Anvil")
-    else console.error(`\ncleanup incomplete, fix by hand:\n  ${failed.join("\n  ")}`)
-    return failed.length === 0
+      if (failed.length === 0) console.log("\nstopped Anvil and the running step, restored packages/contracts/src, removed 31337.json")
+      else console.error(`\ncleanup incomplete, fix by hand:\n  ${failed.join("\n  ")}`)
+      return failed.length === 0
+    })())
+
+  let interrupted = false
+  const interrupt = (code) => async () => {
+    if (interrupted) return
+    interrupted = true
+    console.error(`\ninterrupted; cleaning up`)
+    await restore()
+    process.exit(code)
   }
-  // Signals skip finally blocks; restore before exiting.
-  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) {
-    process.once(signal, () => (restore(), process.exit(code)))
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) process.once(signal, interrupt(code))
+  if (process.send !== undefined) {
+    process.on("message", (message) => message === "interrupt" && interrupt(130)())
   }
+
   let exitCode = 1
   try {
     await waitForRpc()
@@ -134,10 +175,10 @@ async function main() {
     exitCode = 0
   } catch (error) {
     console.error(`\n${error.message}`)
-  } finally {
-    if (!restore()) exitCode = 1
   }
-  process.exit(exitCode)
+  const clean = await restore()
+  if (interrupted) return // the interrupt handler owns the exit code
+  process.exit(clean ? exitCode : 1)
 }
 
 // Preflight refusals (a busy port, an existing deployment file) happen before anything changes.

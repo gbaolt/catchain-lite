@@ -17,7 +17,7 @@ pnpm exec playwright test --workers=2 --retries=0   # default run: no deployment
 3. It runs `packages/contracts/sync_abi.py`.
 4. It runs Playwright with 2 workers and no retries.
 
-The script always restores `packages/contracts/src/{abi,deployments}.ts`, deletes `31337.json` and stops Anvil, also on failure or Ctrl+C. It refuses to start if either port is in use or if `31337.json` already exists. `e2e/.artifacts/` is git-ignored.
+When the run ends, fails or is interrupted, the script stops the running step and Anvil and waits until every process in their trees has exited. Only then does it restore `packages/contracts/src/{abi,deployments}.ts` and delete `31337.json`. It refuses to start if either port is in use or if `31337.json` already exists. `e2e/.artifacts/` is git-ignored. Interrupted cleanup is tested below.
 
 The seed script repeats one T6-01 run from `scripts/experiments/chain_experiments.py:394`. It reads `eth_getLogs` over plain JSON-RPC and decodes the event data words by hand. It shares no code with Ape's event decoding or with the web reader. It then applies the T6-01 checks from `chain_experiments.py:476` to its own sums and exits non-zero if any check fails.
 
@@ -34,7 +34,7 @@ The run was on 2026-12-14 and stacks on `dashboard/registry-history` at `f7cef24
 | Start block (head before deploy) | 0 |
 | Deploy block (`deployBlock`) | 1 |
 | End block | 105 |
-| End block hash, this run | `0xf564ef28bd6fd66c1aca61b28b20eef5f540807886114522d316733ee54f7c37` |
+| End block hash, this run | `0x21caed0ee64861ffc12d69b67cda3fb40800f247924678b4f43322eed549a52e` |
 
 The dashboard reads the same range. The heading shows "Reconciliation · Block 105".
 
@@ -71,7 +71,7 @@ Sepolia 11155111 has no real deployment, so no Sepolia reconciliation is recorde
 - The project list shows 5 rows on desktop and 3 below 48rem. REJECTED (#1) and REVOKED (#10) appear as text.
 - With `state=ISSUED&sort=issued-desc` on page 2, opening a row carries `from=<one-based row>` into the project URL. Back reopens the list with that row on screen. "Back to registry" links to `...from=<row>#project-<id>`, the row is in view, and the app drops the hash afterwards.
 - CI history opens project #10. "Back to registry" links to `?tab=ci-history#issuance-10` and the row is in view.
-- The PDF check matches the registered PDD bytes and rejects other bytes. No request carries the file.
+- The PDF check matches the registered PDD bytes and rejects other bytes. No request carries either file in raw, base64, hex or URL-encoded form. The real Mismatch badge reads at 4.5:1 or better in both themes.
 - With the RPC aborted, the page shows "Could not load registry" with Retry and no zeros. Retry after the RPC returns shows the same gross total.
 - The NYC simulation renders while the RPC is aborted.
 - Every release screen has zero horizontal overflow in light and dark mode. Screens are saved to `.artifacts/screens/`.
@@ -111,11 +111,47 @@ The frames are the local Doop designs (`CATchain-Lite Doop/designs/01` to `04` a
 | CI history | 390 | Block and Percent columns shown; every chart label shown | Block and Percent hidden to fit Reward and Buffer; chart labels every second issuance |
 | NYC | both | Annual gap lists 8 selected years | Annual gap lists every year from 2005 to 2050, so the page is taller. Values match on shared years. |
 
-None of these block release. The badge fill is the only deviation this PR adds.
+None of these block release. The StateBadge and PDF outcome fills are the only deviations this PR adds.
 
-### Known issue outside this PR
+## PDF Mismatch contrast
 
-The PDF check's "Mismatch" and "File error" badges (`features/project/document-check.tsx`) use the shared destructive Badge tint. The live UI review measured Mismatch at 3.63:1 light and 3.84:1 dark. The issue predates this PR and sits outside its write scope, which allows only the StateBadge fix. A solid destructive fill with background-colored text measured 4.77:1 light and 6.89:1 dark in a temporary DOM override. The project feature owner should make that fix.
+The coordinator widened this PR's scope to `features/project/document-check.tsx` for this badge only. The live UI review measured Mismatch at 3.63:1 light and 3.84:1 dark, where the destructive tint sits on the muted result panel. Destructive outcome badges now use a solid `bg-destructive` with `text-background` in both themes. The badge keeps `data-variant="destructive"`, and hashing still happens only in the browser. "File error" uses the same `destructive` branch, so it gets the same fill.
+
+The loaded run uploads bytes that differ from the registered PDD and measures the resulting badge in both themes (`contrast-mismatch-*.json`):
+
+| Theme | 1440 px | 390 px |
+| --- | --- | --- |
+| Light | 4.77:1 | 4.77:1 |
+| Dark | 6.89:1 | 6.89:1 |
+
+## Interrupted cleanup
+
+`node e2e/anvil/interrupt-check.mjs` starts the real runner with an IPC channel and interrupts it at two stages:
+- during seeding, after Anvil answers and before the deployment file exists
+- under Playwright, once the next server on 3217 is serving the seeded build
+
+Before interrupting, it records the runner's process tree and the processes listening on 8545 and 3217, then sends the catchable `interrupt` message. It requires the following:
+- the runner exits with 130
+- the generated files are byte-identical to before the run
+- `31337.json` is gone
+- every recorded process has exited
+- both ports are free
+
+The summary is written to `.artifacts/interrupt-check.json`.
+
+| Stage | Processes recorded | Generated files changed before interrupt | Cleanup | Result |
+| --- | --- | --- | --- | --- |
+| Seeding | runner and 4 descendants, Anvil included | no | 2.6 s | pass |
+| Playwright | runner and 11 descendants, Anvil and next server included | yes, restored | 1.9 s | pass |
+| Seeding, 3 more runs | runner and 4 descendants each | no | 1.7 to 1.8 s | pass |
+
+The first version waited only for each direct child to exit. One seeding interrupt in six then left a grandchild alive after the runner exited. The runner now reads each tree before killing it and polls until every member has exited, and it names any survivor after 15 s. No run has failed since that change.
+
+### Platform limits
+
+- On Windows, Node receives only Ctrl+C (SIGINT). `taskkill` cannot send SIGTERM or SIGHUP that Node can catch, so the IPC `interrupt` message is the tested route. It runs the same cleanup function as the signal handlers.
+- On POSIX, each step leads its own process group. Cleanup sends SIGTERM to the group, then SIGKILL to the group and to any survivor after 15 s. The POSIX path was reviewed but not run here; the checks above ran on Windows 11.
+- SIGKILL of the runner itself, or a power loss, skips all cleanup. Afterwards run `git checkout -- packages/contracts/src` and delete `apps/chain/deployments/31337.json`. The next run's preflight refuses to start while that file exists or a port is busy.
 
 ## Commands run on the final tree
 
@@ -128,4 +164,5 @@ The PDF check's "Mismatch" and "File error" badges (`features/project/document-c
 | `pnpm --filter web build` | pass |
 | `playwright test --workers=2 --retries=0` (default) | 18 pass, 24 skipped (loaded only) |
 | `node e2e/anvil/run-loaded.mjs` | 38 pass, 4 skipped (no-deployment only) |
+| `node e2e/anvil/interrupt-check.mjs` | both stages pass; 3 more seeding interrupts pass |
 | `git status` after the loaded run | only this PR's files; generated files restored |
