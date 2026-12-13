@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react"
+import { useSyncExternalStore, type MouseEvent } from "react"
 
 /**
  * The project id in a "#<prefix>-<id>" hash, which "Back to registry" adds to point at the row
@@ -21,6 +21,19 @@ function parseHash(hash: string, prefix: RowPrefix) {
  */
 export function clearHash() {
   window.history.replaceState(null, "", window.location.pathname + window.location.search)
+}
+
+/**
+ * Tags the registry's history entry with the project row being opened, so browser Back comes back
+ * to that row at the reader's width then, as "Back to registry" does: a page counted at another width
+ * would show other rows. Next's own history state is kept, so the App Router leaves its URL alone and
+ * the navigation that follows pushes the project after this entry. Modified clicks open a new tab
+ * and leave the entry alone.
+ */
+export function rememberProjectRow(event: MouseEvent<HTMLAnchorElement>, id: bigint) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const { pathname, search } = window.location
+  window.history.replaceState(window.history.state, "", `${pathname}${search}#project-${id.toString()}`)
 }
 
 function subscribeToHash(onChange: () => void) {

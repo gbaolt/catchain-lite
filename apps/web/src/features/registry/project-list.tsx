@@ -17,7 +17,7 @@ import { PROJECT_STATES, type ProjectRecord, type ProjectState, type Snapshot } 
 import { formatQuantity } from "@/lib/format"
 import { SORT_KEYS, useDashboardQuery, type SortKey } from "@/lib/url-state"
 
-import { clearHash, hashTarget, useHashTarget } from "./hash-target"
+import { clearHash, hashTarget, rememberProjectRow, useHashTarget } from "./hash-target"
 import { useProjectHref } from "./project-href"
 import { filterProjects } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"
@@ -187,7 +187,8 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
   const visible = rows.slice(first, first + pageSize)
   const goTo = (next: number) => void setQuery({ page: next === 1 ? null : next })
 
-  // Crossing the breakpoint changes the page size. Keep the first row the reader saw on screen.
+  // Crossing the breakpoint changes the page size. Keep the first row the reader saw on the page,
+  // and on screen: the stacked cards are taller than table rows, so it can move below the fold.
   const shown = useRef({ pageSize, first })
   useLayoutEffect(() => {
     const before = shown.current
@@ -196,7 +197,19 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
     const next = Math.floor(before.first / pageSize) + 1
     shown.current = { pageSize, first: (next - 1) * pageSize }
     if (next !== page) void setQuery({ page: next === 1 ? null : next }, { history: "replace" })
-  }, [pageSize, first, page, setQuery])
+    const kept = rows[before.first]
+    if (kept === undefined) return
+    const frame = requestAnimationFrame(() => {
+      const row = Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${kept.id}"]`)).find(
+        (element) => element.getClientRects().length > 0,
+      )
+      const box = row?.getBoundingClientRect()
+      if (box !== undefined && (box.top < 0 || box.bottom > window.innerHeight)) {
+        row?.scrollIntoView({ block: "nearest" })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pageSize, first, page, setQuery, rows])
 
   useScrollToProjectHash(rows, pageSize, page, setQuery)
 
@@ -317,7 +330,11 @@ function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
               onClick={openRowLink}
             >
               <TableCell className="pl-0 font-medium tabular-nums">
-                <Link href={projectHref(project.id)} className="hover:underline">
+                <Link
+                  href={projectHref(project.id)}
+                  className="hover:underline"
+                  onClick={(event) => rememberProjectRow(event, project.id)}
+                >
                   #{project.id.toString()}
                 </Link>
               </TableCell>
@@ -359,7 +376,11 @@ function ProjectCards({ rows }: { rows: ProjectRecord[] }) {
           className="relative flex min-w-0 flex-col gap-2.5 border-b py-4.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <Link href={projectHref(project.id)} className={`${STRETCHED_LINK} text-base font-semibold tabular-nums`}>
+            <Link
+              href={projectHref(project.id)}
+              className={`${STRETCHED_LINK} text-base font-semibold tabular-nums`}
+              onClick={(event) => rememberProjectRow(event, project.id)}
+            >
               Project #{project.id.toString()}
             </Link>
             <StateBadge state={project.state} />

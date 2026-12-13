@@ -232,6 +232,32 @@ describe("RegistryPanel rows", () => {
     expect(opened).toHaveBeenCalledOnce()
   })
 
+  it("tags the registry entry with the opened row, so browser Back returns to it at any width", async () => {
+    const user = userEvent.setup()
+    renderPanel("?network=anvil&page=2")
+    window.history.replaceState(null, "", "/?network=anvil&page=2")
+    const link = within(rowOf(7)).getByRole("link", { name: "#7" })
+    link.addEventListener("click", (event) => event.preventDefault())
+    try {
+      await user.click(link)
+      expect(window.location.search).toBe("?network=anvil&page=2")
+      expect(window.location.hash).toBe("#project-7")
+    } finally {
+      window.history.replaceState(null, "", "/")
+    }
+  })
+
+  it("leaves the registry entry alone when a modified click opens a new tab", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    const link = within(rowOf(3)).getByRole("link", { name: "#3" })
+    link.addEventListener("click", (event) => event.preventDefault())
+    await user.keyboard("{Control>}")
+    await user.click(link)
+    await user.keyboard("{/Control}")
+    expect(window.location.hash).toBe("")
+  })
+
   it("opens a project in a new tab on a modified click anywhere on its row", async () => {
     const user = userEvent.setup()
     const open = vi.fn()
@@ -417,6 +443,31 @@ describe("RegistryPanel pagination", () => {
     await viewport.resize(true)
     expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
     await vi.waitFor(() => expect(updates.at(-1)?.searchParams.get("page")).toBe("2"))
+  })
+
+  it("scrolls the kept row back on screen when the taller cards push it below the fold", async () => {
+    const viewport = mockViewport(true)
+    const scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    // Every card sits below the viewport; table rows are hidden at phone width.
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return { length: this.tagName === "LI" ? 1 : 0 } as DOMRectList
+    })
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      () => ({ top: window.innerHeight + 10, bottom: window.innerHeight + 180 }) as DOMRect,
+    )
+    try {
+      renderPanel("?network=anvil&page=2")
+      await viewport.resize(false)
+      // Row 6 was first; with three rows per page it is the last row of page 2.
+      expect(footer("4 to 6 of 12 projects")).toBeInTheDocument()
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("link", { name: "Project #6" }).closest("li"))
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" })
+    } finally {
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    }
   })
 
   describe("returning to the project in the hash", () => {
