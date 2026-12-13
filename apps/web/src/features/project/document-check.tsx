@@ -174,6 +174,10 @@ function Outcome({ result, reference, label }: { result: Result; reference: Dige
   }
 }
 
+// The destructive badge's tint on the muted result panel measured 3.63:1 light and 3.84:1 dark.
+// A solid destructive fill with background-colored text clears 4.5:1 in both themes.
+const FAILED_OUTCOME = "bg-destructive text-background dark:bg-destructive"
+
 function OutcomeTitle({
   icon,
   badge,
@@ -190,7 +194,11 @@ function OutcomeTitle({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2 [&>svg]:size-4 [&>svg]:shrink-0">
       {icon}
-      {badge === undefined ? null : <Badge variant={destructive ? "destructive" : "secondary"}>{badge}</Badge>}
+      {badge === undefined ? null : (
+        <Badge variant={destructive ? "destructive" : "secondary"} className={destructive ? FAILED_OUTCOME : undefined}>
+          {badge}
+        </Badge>
+      )}
       <span className="font-medium">{title}</span>
       {file === undefined ? null : <span className="min-w-0 truncate">{file}</span>}
     </div>
