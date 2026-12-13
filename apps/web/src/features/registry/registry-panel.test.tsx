@@ -463,6 +463,23 @@ describe("RegistryPanel pagination", () => {
       expect(updates.at(-1)?.options.history).toBe("replace")
     })
 
+    it("writes the page to the URL before it drops the hash", async () => {
+      // Dropping the hash first would put the old page back in the URL, and nuqs would follow it.
+      mockViewport(false)
+      onScreen("LI")
+      const order: string[] = []
+      const replaceState = window.history.replaceState.bind(window.history)
+      vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
+        order.push("hash dropped")
+        replaceState(...args)
+      })
+      window.location.hash = "#project-10"
+      renderPanel("?network=anvil&page=2", (event) => order.push(`page ${event.searchParams.get("page")}`))
+      await vi.waitFor(() => expect(order).toContain("hash dropped"))
+      expect(order).toEqual(["page 4", "hash dropped"])
+      expect(footer("10 to 12 of 12 projects")).toBeInTheDocument()
+    })
+
     it("rewrites a page past the end, so a longer list later cannot move the reader off the project", async () => {
       // Opened from phone page 4 (rows 10 to 12), back at desktop width: row 12 is on page 3.
       onScreen("TR")

@@ -168,16 +168,17 @@ function subscribeToWidth(onChange: () => void) {
 }
 
 function currentPageSize() {
-  if (typeof window.matchMedia !== "function") return DESKTOP_PAGE_SIZE
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return DESKTOP_PAGE_SIZE
   return window.matchMedia(DESKTOP_QUERY).matches ? DESKTOP_PAGE_SIZE : MOBILE_PAGE_SIZE
 }
 
-// The rows load on the client after hydration, so the server value is never shown in practice.
-const serverPageSize = () => DESKTOP_PAGE_SIZE
 
 function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
   const [{ page }, setQuery] = useDashboardQuery()
-  const pageSize = useSyncExternalStore(subscribeToWidth, currentPageSize, serverPageSize)
+  // React can mount with the server snapshot during a client navigation, which would count the page
+  // in desktop rows for one render and misread it as a resize. The rows only render in the browser,
+  // after the snapshot loads, so both snapshots read the real width.
+  const pageSize = useSyncExternalStore(subscribeToWidth, currentPageSize, currentPageSize)
   const pageCount = Math.ceil(rows.length / pageSize)
   // A page past the end, from an old link or a shorter list, shows the last page.
   const current = Math.min(page, pageCount)
@@ -235,6 +236,9 @@ function useScrollToProjectHash(
 ) {
   // undefined until read on mount; null once handled or when the hash names no project.
   const target = useRef<string | null | undefined>(undefined)
+  // The page write in flight. nuqs writes the URL after a short throttle; dropping the hash before
+  // then would replace the URL with the old page, and nuqs would sync back to it.
+  const pageWrite = useRef<Promise<unknown>>(Promise.resolve())
   useEffect(() => {
     if (target.current === undefined) {
       target.current = hashTarget("project")
@@ -251,17 +255,23 @@ function useScrollToProjectHash(
     // Compare with the page in the URL, not the clamped one shown, so a stale page past the end
     // cannot come back into range when the list grows.
     if (page !== urlPage) {
-      void setQuery({ page: page === 1 ? null : page }, { history: "replace" })
-      return
+      // Write in the next frame: on a client navigation this effect runs in the commit that brings the
+      // new URL, before nuqs syncs to it, and that sync would discard a write made now.
+      const frame = requestAnimationFrame(() => {
+        pageWrite.current = setQuery({ page: page === 1 ? null : page }, { history: "replace" })
+      })
+      return () => cancelAnimationFrame(frame)
     }
     target.current = null
-    clearHash()
-    // Scroll once the page around the rows is laid out.
-    requestAnimationFrame(() => {
-      Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${id}"]`))
-        .find((element) => element.getClientRects().length > 0)
-        ?.scrollIntoView({ block: "center" })
-    })
+    // Once the page is in the URL and the rows around it are laid out, scroll and drop the hash.
+    void pageWrite.current.then(() =>
+      requestAnimationFrame(() => {
+        Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${id}"]`))
+          .find((element) => element.getClientRects().length > 0)
+          ?.scrollIntoView({ block: "center" })
+        clearHash()
+      }),
+    )
   }, [rows, pageSize, urlPage, setQuery])
 }
 

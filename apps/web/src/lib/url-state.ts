@@ -81,7 +81,8 @@ export function useReadNetwork() {
     setNetwork: (next: NetworkSlug) => {
       // A pending "Back to registry" row hash names a project on the old network.
       if (/^#(project|issuance)-\d+$/.test(window.location.hash)) {
-        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search)
+        // A null state lets the App Router take the new URL as its own (see clearHash in the registry).
+        window.history.replaceState(null, "", window.location.pathname + window.location.search)
       }
       return setQuery({ network: next, page: null })
     },
