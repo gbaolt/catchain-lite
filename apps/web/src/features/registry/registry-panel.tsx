@@ -16,10 +16,10 @@ const UNIT = "tCO₂e"
 export function RegistryPanel() {
   return (
     <SnapshotGate errorTitle="Could not load registry" skeleton={<RegistrySkeleton />}>
-      {(snapshot, network) => (
+      {(snapshot) => (
         <>
           <Metrics snapshot={snapshot} />
-          <ProjectsSection snapshot={snapshot} networkSlug={network.slug} />
+          <ProjectsSection snapshot={snapshot} />
           <Reconciliation snapshot={snapshot} />
         </>
       )}

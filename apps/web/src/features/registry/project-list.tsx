@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, type MouseEvent } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from "react"
 import Link from "next/link"
 import { ChevronLeftIcon, ChevronRightIcon, InboxIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
@@ -21,7 +21,11 @@ import { useProjectHref } from "./project-href"
 import { filterProjects } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"
 
-const PAGE_SIZE = 10
+// Rows per page, as in the Doop registry frames. The desktop query is Tailwind's md breakpoint,
+// the same one that swaps the stacked cards for the table.
+const DESKTOP_PAGE_SIZE = 5
+const MOBILE_PAGE_SIZE = 3
+const DESKTOP_QUERY = "(min-width: 48rem)"
 const ALL_STATES = "all"
 
 const STATE_ITEMS: { value: ProjectState | typeof ALL_STATES; label: string }[] = [
@@ -42,8 +46,8 @@ const NUMERIC = "text-right tabular-nums"
 const STRETCHED_LINK =
   "outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
 
-/** Projects of one snapshot: filters in the URL, ten rows per page. */
-export function ProjectsSection({ snapshot, networkSlug }: { snapshot: Snapshot; networkSlug: string }) {
+/** Projects of one snapshot: filters and page in the URL, five rows per page on desktop and three on mobile. */
+export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
   const [{ q, state, sort }, setQuery] = useDashboardQuery()
   const rows = useMemo(() => filterProjects(snapshot, { q, state, sort }), [snapshot, q, state, sort])
   const hasProjects = snapshot.projects.size > 0
@@ -75,7 +79,7 @@ export function ProjectsSection({ snapshot, networkSlug }: { snapshot: Snapshot;
                   value={q ?? ""}
                   onChange={(event) => {
                     const digits = event.target.value.replace(/\D/g, "")
-                    void setQuery({ q: digits === "" ? null : digits })
+                    void setQuery({ q: digits === "" ? null : digits, page: null }, { history: "replace" })
                   }}
                 />
               </InputGroup>
@@ -86,7 +90,7 @@ export function ProjectsSection({ snapshot, networkSlug }: { snapshot: Snapshot;
                 items={STATE_ITEMS}
                 onValueChange={(value) => {
                   if (value === null) return
-                  void setQuery({ state: value === ALL_STATES ? null : value })
+                  void setQuery({ state: value === ALL_STATES ? null : value, page: null })
                 }}
               >
                 <SelectTrigger aria-label="Filter by state" className="w-36">
@@ -106,7 +110,7 @@ export function ProjectsSection({ snapshot, networkSlug }: { snapshot: Snapshot;
                 value={sort}
                 items={SORT_ITEMS}
                 onValueChange={(value) => {
-                  if (value !== null) void setQuery({ sort: value })
+                  if (value !== null) void setQuery({ sort: value, page: null })
                 }}
               >
                 <SelectTrigger aria-label="Sort projects" className="w-44">
@@ -136,25 +140,55 @@ export function ProjectsSection({ snapshot, networkSlug }: { snapshot: Snapshot;
           title="No matching projects"
           description="Try another project ID or state."
           action={
-            <Button variant="outline" onClick={() => void setQuery({ q: null, state: null })}>
+            <Button variant="outline" onClick={() => void setQuery({ q: null, state: null, page: null })}>
               Clear filters
             </Button>
           }
         />
       ) : (
-        // Keyed on every input that reorders or narrows the rows, so each starts on page 1.
-        <ProjectPages key={`${networkSlug}|${q ?? ""}|${state ?? ""}|${sort}`} rows={rows} />
+        <ProjectPages rows={rows} />
       )}
     </section>
   )
 }
 
+function subscribeToWidth(onChange: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {}
+  const media = window.matchMedia(DESKTOP_QUERY)
+  media.addEventListener("change", onChange)
+  return () => media.removeEventListener("change", onChange)
+}
+
+function currentPageSize() {
+  if (typeof window.matchMedia !== "function") return DESKTOP_PAGE_SIZE
+  return window.matchMedia(DESKTOP_QUERY).matches ? DESKTOP_PAGE_SIZE : MOBILE_PAGE_SIZE
+}
+
+// The rows load on the client after hydration, so the server value is never shown in practice.
+const serverPageSize = () => DESKTOP_PAGE_SIZE
+
 function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
-  const [page, setPage] = useState(1)
-  const pageCount = Math.ceil(rows.length / PAGE_SIZE)
+  const [{ page }, setQuery] = useDashboardQuery()
+  const pageSize = useSyncExternalStore(subscribeToWidth, currentPageSize, serverPageSize)
+  const pageCount = Math.ceil(rows.length / pageSize)
+  // A page past the end, from an old link or a shorter list, shows the last page.
   const current = Math.min(page, pageCount)
-  const first = (current - 1) * PAGE_SIZE
-  const visible = rows.slice(first, first + PAGE_SIZE)
+  const first = (current - 1) * pageSize
+  const visible = rows.slice(first, first + pageSize)
+  const goTo = (next: number) => void setQuery({ page: next === 1 ? null : next })
+
+  // Crossing the breakpoint changes the page size. Keep the first row the reader saw on screen.
+  const shown = useRef({ pageSize, first })
+  useLayoutEffect(() => {
+    const before = shown.current
+    shown.current = { pageSize, first }
+    if (before.pageSize === pageSize) return
+    const next = Math.floor(before.first / pageSize) + 1
+    shown.current = { pageSize, first: (next - 1) * pageSize }
+    if (next !== page) void setQuery({ page: next === 1 ? null : next }, { history: "replace" })
+  }, [pageSize, first, page, setQuery])
+
+  useScrollToProjectHash()
 
   return (
     <>
@@ -165,11 +199,11 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
           {`${first + 1} to ${first + visible.length} of ${pluralize(rows.length, "project")}`}
         </small>
         <div className="flex items-center gap-2">
-          <Button variant="outline" disabled={current <= 1} onClick={() => setPage(current - 1)}>
+          <Button variant="outline" disabled={current <= 1} onClick={() => goTo(current - 1)}>
             <ChevronLeftIcon data-icon="inline-start" />
             Previous
           </Button>
-          <Button variant="outline" disabled={current >= pageCount} onClick={() => setPage(current + 1)}>
+          <Button variant="outline" disabled={current >= pageCount} onClick={() => goTo(current + 1)}>
             Next
             <ChevronRightIcon data-icon="inline-end" />
           </Button>
@@ -177,6 +211,21 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
       </div>
     </>
   )
+}
+
+/**
+ * "Back to registry" links to #project-<id>. The table and the cards both render every visible row,
+ * so neither can own that id: scroll to whichever copy of the row is on screen instead.
+ */
+function useScrollToProjectHash() {
+  useEffect(() => {
+    const match = /^#project-(\d{1,78})$/.exec(window.location.hash)
+    if (match === null) return
+    const target = Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${match[1]}"]`)).find(
+      (element) => element.getClientRects().length > 0,
+    )
+    target?.scrollIntoView({ block: "center" })
+  }, [])
 }
 
 function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
@@ -206,7 +255,12 @@ function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
         </TableHeader>
         <TableBody>
           {rows.map((project) => (
-            <TableRow key={project.id.toString()} className="cursor-pointer" onClick={openRowLink}>
+            <TableRow
+              key={project.id.toString()}
+              data-project-row={project.id.toString()}
+              className="cursor-pointer"
+              onClick={openRowLink}
+            >
               <TableCell className="pl-0 font-medium tabular-nums">
                 <Link href={projectHref(project.id)} className="hover:underline">
                   #{project.id.toString()}
@@ -244,7 +298,11 @@ function ProjectCards({ rows }: { rows: ProjectRecord[] }) {
   return (
     <ul aria-label="Projects" className="flex flex-col md:hidden">
       {rows.map((project) => (
-        <li key={project.id.toString()} className="relative flex min-w-0 flex-col gap-2.5 border-b py-4.5">
+        <li
+          key={project.id.toString()}
+          data-project-row={project.id.toString()}
+          className="relative flex min-w-0 flex-col gap-2.5 border-b py-4.5"
+        >
           <div className="flex items-center justify-between gap-2">
             <Link href={projectHref(project.id)} className={`${STRETCHED_LINK} text-base font-semibold tabular-nums`}>
               Project #{project.id.toString()}

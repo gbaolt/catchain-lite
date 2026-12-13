@@ -1,11 +1,6 @@
-import {
-  createParser,
-  parseAsStringLiteral,
-  useQueryState,
-  useQueryStates,
-} from "nuqs"
+import { createParser, parseAsStringLiteral, useQueryStates } from "nuqs"
 
-import { DEFAULT_NETWORK, NETWORK_SLUGS, networkBySlug } from "@/lib/networks"
+import { DEFAULT_NETWORK, NETWORK_SLUGS, networkBySlug, type NetworkSlug } from "@/lib/networks"
 import { PROJECT_STATES } from "@/lib/chain"
 
 export const DASHBOARD_TABS = ["registry", "ci-history", "nyc"] as const
@@ -45,12 +40,19 @@ const projectQueryParser = createParser({
   serialize: (value: string) => value,
 })
 
+// Registry page numbers: positive whole numbers. Out-of-range pages are clamped where the rows are known.
+const pageParser = createParser({
+  parse: (value) => (/^[1-9]\d{0,8}$/.test(value) ? Number(value) : null),
+  serialize: (value: number) => value.toString(),
+})
+
 const push = { history: "push" } as const
 
 /**
  * The only URL contract: selections push a history entry so Back restores
  * them; typing in the project search replaces it. Invalid values parse to
- * null and fall back to the default.
+ * null and fall back to the default. A new search, state, sort or network
+ * returns the registry to page 1.
  */
 export const dashboardParsers = {
   tab: parseAsStringLiteral(DASHBOARD_TABS).withDefault("registry").withOptions(push),
@@ -61,6 +63,7 @@ export const dashboardParsers = {
   q: projectQueryParser.withOptions({ history: "replace" }),
   state: parseAsStringLiteral(PROJECT_STATES).withOptions(push),
   sort: parseAsStringLiteral(SORT_KEYS).withDefault("id-asc").withOptions(push),
+  page: pageParser.withDefault(1).withOptions(push),
   scenario: parseAsStringLiteral(SCENARIOS).withDefault("bau").withOptions(push),
 }
 
@@ -68,8 +71,13 @@ export function useDashboardQuery() {
   return useQueryStates(dashboardParsers)
 }
 
-/** The selected read network. Independent of any connected wallet. */
+const networkParsers = { network: dashboardParsers.network, page: dashboardParsers.page }
+
+/** The selected read network. Independent of any connected wallet. A new network starts on page 1. */
 export function useReadNetwork() {
-  const [slug, setSlug] = useQueryState("network", dashboardParsers.network)
-  return { network: networkBySlug(slug), setNetwork: setSlug }
+  const [{ network: slug }, setQuery] = useQueryStates(networkParsers)
+  return {
+    network: networkBySlug(slug),
+    setNetwork: (next: NetworkSlug) => setQuery({ network: next, page: null }),
+  }
 }

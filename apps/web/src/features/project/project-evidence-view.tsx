@@ -37,7 +37,7 @@ export function ProjectEvidenceView({ project, deploymentKey, events, headBlock,
   const checkKey = [deploymentKey, project.id, ...references.map((r) => r.digest)].join(":")
   return (
     <div className="px-page flex min-w-0 flex-col gap-6 py-6">
-      <BackToRegistry />
+      <BackToRegistry from={project.id} />
       <ProjectHeading project={project} headBlock={headBlock} networkName={networkName} />
       <IssuanceSummary project={project} />
       <nav aria-label="Sections" className="flex gap-4 text-xs underline-offset-4 lg:hidden">

@@ -10,14 +10,18 @@ import { dashboardParsers, useDashboardQuery } from "@/lib/url-state"
 
 const serializeDashboard = createSerializer(dashboardParsers)
 
-/** Registry URL with the reader's tab, network and filters, minus the open project. */
-export function useRegistryHref() {
+/**
+ * Registry URL with the reader's tab, network, filters and page, minus the open project.
+ * Given the project the reader came from, it also points at that project's row.
+ */
+export function useRegistryHref(from?: bigint) {
   const [query] = useDashboardQuery()
-  return serializeDashboard("/", { ...query, project: null })
+  const href = serializeDashboard("/", { ...query, project: null })
+  return from === undefined ? href : `${href}#project-${from.toString()}`
 }
 
-export function BackToRegistry() {
-  const href = useRegistryHref()
+export function BackToRegistry({ from }: { from?: bigint }) {
+  const href = useRegistryHref(from)
   return (
     <Link href={href} className={cn(buttonVariants({ variant: "ghost" }), "-ml-2.5 self-start")}>
       <ArrowLeftIcon data-icon="inline-start" />

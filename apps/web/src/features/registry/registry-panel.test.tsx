@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useState } from "react"
-import { screen, within } from "@testing-library/react"
+import { act, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { UrlUpdateEvent } from "nuqs/adapters/testing"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { SnapshotError } from "@/lib/chain"
 import { formatQuantity } from "@/lib/format"
@@ -47,8 +47,31 @@ async function pickOption(user: ReturnType<typeof userEvent.setup>, select: stri
   await user.click(await screen.findByRole("option", { name: option }))
 }
 
+/** A stand-in for the md breakpoint query; jsdom has no matchMedia. */
+function mockViewport(desktop: boolean) {
+  const listeners = new Set<() => void>()
+  const media = {
+    matches: desktop,
+    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+  }
+  vi.stubGlobal("matchMedia", vi.fn(() => media))
+  return {
+    async resize(nextDesktop: boolean) {
+      media.matches = nextDesktop
+      await act(async () => listeners.forEach((listener) => listener()))
+    },
+  }
+}
+
+const footer = (text: string) => screen.getByText(text)
+
 beforeEach(() => {
   query.current = loaded(twelve())
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe("RegistryPanel states", () => {
@@ -156,7 +179,7 @@ describe("RegistryPanel totals", () => {
     expect(before.every((text) => text !== undefined && /\d/.test(text))).toBe(true)
 
     await user.click(screen.getByRole("button", { name: "Next" }))
-    expect(screen.getByText("11 to 12 of 12 projects")).toBeInTheDocument()
+    expect(screen.getByText("6 to 10 of 12 projects")).toBeInTheDocument()
     expect(metricTexts()).toEqual(before)
 
     await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "1")
@@ -260,40 +283,144 @@ describe("RegistryPanel rows", () => {
 })
 
 describe("RegistryPanel pagination", () => {
-  it("shows ten rows per page with the range in the footer", async () => {
+  it("shows five rows per page on desktop and keeps the page in the URL", async () => {
     const user = userEvent.setup()
-    renderPanel()
-    expect(screen.getByText("1 to 10 of 12 projects")).toBeInTheDocument()
-    expect(within(table()).getAllByRole("link")).toHaveLength(10)
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil", (event) => updates.push(event))
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
+    expect(tableIds()).toEqual(["#1", "#2", "#3", "#4", "#5"])
     expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled()
 
     await user.click(screen.getByRole("button", { name: "Next" }))
-    expect(screen.getByText("11 to 12 of 12 projects")).toBeInTheDocument()
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+    expect(updates.at(-1)?.searchParams.get("page")).toBe("2")
+    expect(updates.at(-1)?.options.history).toBe("push")
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
     expect(tableIds()).toEqual(["#11", "#12"])
     expect(screen.getByRole("button", { name: "Next" })).toBeDisabled()
 
     await user.click(screen.getByRole("button", { name: "Previous" }))
-    expect(screen.getByText("1 to 10 of 12 projects")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Previous" }))
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
+    expect(updates.at(-1)?.searchParams.has("page")).toBe(false)
+  })
+
+  it("shows three rows per page below the md breakpoint", async () => {
+    mockViewport(false)
+    const user = userEvent.setup()
+    renderPanel()
+    expect(footer("1 to 3 of 12 projects")).toBeInTheDocument()
+    expect(screen.getAllByRole("link", { name: /^Project #/ }).map((link) => link.textContent)).toEqual([
+      "Project #1",
+      "Project #2",
+      "Project #3",
+    ])
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    expect(footer("4 to 6 of 12 projects")).toBeInTheDocument()
+  })
+
+  it("opens on the page in the URL, so Back and a shared link return to it", () => {
+    renderPanel("?network=anvil&page=2")
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+    expect(tableIds()).toEqual(["#6", "#7", "#8", "#9", "#10"])
+  })
+
+  it("keeps the page, filters and sort in every project link", () => {
+    renderPanel("?network=anvil&sort=id-desc&state=ISSUED&page=2")
+    const href = within(rowOf(5)).getByRole("link", { name: "#5" }).getAttribute("href") ?? ""
+    const params = new URL(href, "http://x").searchParams
+    expect(params.get("page")).toBe("2")
+    expect(params.get("sort")).toBe("id-desc")
+    expect(params.get("state")).toBe("ISSUED")
+    expect(params.get("network")).toBe("anvil")
+  })
+
+  it.each(["0", "-2", "1.5", "two", ""])("reads page=%s as page 1", (page) => {
+    renderPanel(`?network=anvil&page=${page}`)
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
+  })
+
+  it("shows the last page for a page past the end, and steps back from there", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&page=9", (event) => updates.push(event))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Previous" }))
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+    expect(updates.at(-1)?.searchParams.get("page")).toBe("2")
   })
 
   it("returns to page 1 when the state filter changes", async () => {
     const user = userEvent.setup()
-    renderPanel()
-    await user.click(screen.getByRole("button", { name: "Next" }))
-    expect(screen.getByText("11 to 12 of 12 projects")).toBeInTheDocument()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&page=3", (event) => updates.push(event))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
 
     await pickOption(user, "Filter by state", "ISSUED")
-    expect(screen.getByText("1 to 10 of 10 projects")).toBeInTheDocument()
+    expect(footer("1 to 5 of 10 projects")).toBeInTheDocument()
     expect(tableIds()[0]).toBe("#1")
+    expect(updates.at(-1)?.searchParams.has("page")).toBe(false)
   })
 
   it("returns to page 1 when the sort changes", async () => {
     const user = userEvent.setup()
-    renderPanel()
-    await user.click(screen.getByRole("button", { name: "Next" }))
+    renderPanel("?network=anvil&page=2")
     await pickOption(user, "Sort projects", "ID descending")
-    expect(screen.getByText("1 to 10 of 12 projects")).toBeInTheDocument()
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
     expect(tableIds()[0]).toBe("#12")
+  })
+
+  it("returns to page 1 when the search changes, replacing the history entry", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&page=2", (event) => updates.push(event))
+    await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "1")
+    expect(tableIds()).toEqual(["#1", "#10", "#11", "#12"])
+    expect(updates.at(-1)?.searchParams.has("page")).toBe(false)
+    expect(updates.at(-1)?.options.history).toBe("replace")
+  })
+
+  it("keeps the first visible row when the viewport crosses the breakpoint", async () => {
+    const viewport = mockViewport(true)
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&page=3", (event) => updates.push(event))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+
+    // Row 11 was first; with three rows per page it sits on page 4 (rows 10 to 12).
+    await viewport.resize(false)
+    expect(footer("10 to 12 of 12 projects")).toBeInTheDocument()
+    // nuqs writes the URL after its update throttle.
+    await vi.waitFor(() => expect(updates.at(-1)?.searchParams.get("page")).toBe("4"))
+    expect(updates.at(-1)?.options.history).toBe("replace")
+
+    // Row 10 was first; with five rows per page it sits on page 2 (rows 6 to 10).
+    await viewport.resize(true)
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+    await vi.waitFor(() => expect(updates.at(-1)?.searchParams.get("page")).toBe("2"))
+  })
+
+  it("scrolls to the project named in the hash when the registry opens", () => {
+    const scrollIntoView = vi.fn()
+    // jsdom has no scrollIntoView.
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    // jsdom lays nothing out; treat table rows as the copy on screen.
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return { length: this.tagName === "TR" ? 1 : 0 } as DOMRectList
+    })
+    window.location.hash = "#project-7"
+    try {
+      renderPanel("?network=anvil&page=2")
+      expect(scrollIntoView).toHaveBeenCalledOnce()
+      expect(scrollIntoView.mock.contexts[0]).toBe(rowOf(7))
+    } finally {
+      window.location.hash = ""
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    }
   })
 
   it("keeps digits only in the search box", async () => {
@@ -329,6 +456,6 @@ describe("RegistryPanel empty states", () => {
     expect(updates.at(-1)?.searchParams.has("state")).toBe(false)
     expect(screen.getByRole("textbox", { name: "Find project ID" })).toHaveValue("")
     expect(screen.getByRole("combobox", { name: "Filter by state" })).toHaveTextContent("All states")
-    expect(screen.getByText("1 to 10 of 12 projects")).toBeInTheDocument()
+    expect(screen.getByText("1 to 5 of 12 projects")).toBeInTheDocument()
   })
 })
