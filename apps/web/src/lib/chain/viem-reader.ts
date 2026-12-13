@@ -1,12 +1,15 @@
 import type { PublicClient } from "viem"
 
 import type { Deployment } from "./chains"
-import { registryAbi } from "./contracts"
+import { carbonCreditAbi, registryAbi } from "./contracts"
 import type { ChainReader } from "./snapshot"
 
 /** ChainReader over a public client. Every read names the block it reads. */
 export function createViemReader(client: PublicClient, deployment: Deployment): ChainReader {
   const registry = { address: deployment.registry, abi: registryAbi } as const
+  const credit = { address: deployment.carbonCredit, abi: carbonCreditAbi } as const
+  // Anvil has no Multicall3 contract; deployless multicall runs it from calldata.
+  const deployless = !client.chain?.contracts?.multicall3
   return {
     getChainId: () => client.getChainId(),
     async getBlock(at) {
@@ -24,11 +27,51 @@ export function createViemReader(client: PublicClient, deployment: Deployment): 
       client.getLogs({ address: [deployment.registry, deployment.carbonCredit], fromBlock, toBlock }),
     readNextId: (blockNumber) => client.readContract({ ...registry, functionName: "next_id", blockNumber }),
     async readProjects(ids, blockNumber) {
-      // The transport batches these calls into one JSON-RPC request.
-      const rows = await Promise.all(
-        ids.map((id) => client.readContract({ ...registry, functionName: "projects", args: [id], blockNumber })),
-      )
-      return rows.map((p) => ({ state: p.state, certifier: p.certifier }))
+      // One eth_call for the whole batch; any failed sub-call rejects the read.
+      const results = await client.multicall({
+        allowFailure: false,
+        blockNumber,
+        deployless,
+        batchSize: 0,
+        contracts: ids.flatMap((id) => [
+          { ...registry, functionName: "projects", args: [id] } as const,
+          { ...credit, functionName: "minted", args: [id] } as const,
+          { ...credit, functionName: "retired", args: [id] } as const,
+          { ...credit, functionName: "revoked", args: [id] } as const,
+        ]),
+      })
+      return ids.map((_, i) => {
+        const [project, minted, retired, revoked] = results.slice(i * 4, i * 4 + 4) as [
+          {
+            state: number
+            certifier: `0x${string}`
+            pdd_hash: `0x${string}`
+            v_hash: `0x${string}`
+            r_hash: `0x${string}`
+            verified_t: bigint
+            criteria_packed: bigint
+            ci_bps: bigint
+            reward: bigint
+          },
+          bigint,
+          bigint,
+          bigint,
+        ]
+        return {
+          state: project.state,
+          certifier: project.certifier,
+          pddHash: project.pdd_hash,
+          vHash: project.v_hash,
+          rHash: project.r_hash,
+          verifiedT: project.verified_t,
+          criteriaPacked: project.criteria_packed,
+          ciBps: project.ci_bps,
+          reward: project.reward,
+          minted,
+          retired,
+          revoked,
+        }
+      })
     },
   }
 }

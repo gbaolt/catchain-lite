@@ -10,7 +10,7 @@ import {
   type Hex,
 } from "viem"
 
-import type { Deployment } from "../chains"
+import { parseDeployment, type Deployment } from "../chains"
 import { carbonCreditAbi, registryAbi } from "../contracts"
 import type { RawLog } from "../events"
 import type { ChainReader, OnChainProject } from "../snapshot"
@@ -30,14 +30,13 @@ const ZERO: Address = "0x0000000000000000000000000000000000000000"
 
 export const DEPLOY_BLOCK = BigInt(100)
 
-export const deployment: Deployment = {
+export const deployment: Deployment = parseDeployment({
   chainId: 31337,
   registry: REGISTRY,
   carbonCredit: CREDIT,
   credibilityIndex: INDEX,
-  deployBlock: DEPLOY_BLOCK,
-  key: `31337:${REGISTRY.toLowerCase()}:${DEPLOY_BLOCK}`,
-}
+  deployBlock: 100,
+})!
 
 export const doc = (label: string): Hex => keccak256(stringToHex(label))
 export const ZERO_HASH: Hex = `0x${"0".repeat(64)}`
@@ -97,13 +96,55 @@ export const HISTORY: Entry[] = [
   { block: 123, tx: 1, address: STRANGER, abi: registryAbi as Abi, event: "Revoked", args: { id: b(9), burned: b(999), from_buffer: b(1), reason: doc("x") } },
 ]
 
-export const ON_CHAIN: ReadonlyMap<bigint, OnChainProject> = new Map([
-  [b(1), { state: 8, certifier: K1 }],
-  [b(2), { state: 4, certifier: K2 }],
-  [b(3), { state: 8, certifier: K3 }],
-  [b(4), { state: 2, certifier: K3 }],
-  [b(5), { state: 7, certifier: K1 }],
-])
+/** Project 4's certifier changed on chain without a CertifierAssigned event. */
+const SILENT_REASSIGNMENT = new Map<bigint, Address>([[BigInt(4), K3]])
+
+/** Contract state the entries leave behind, as projects(id) and CarbonCredit counters report it. */
+export function deriveOnChain(entries: Entry[]): Map<bigint, OnChainProject> {
+  const out = new Map<bigint, OnChainProject>()
+  const zero = b(0)
+  for (const e of entries) {
+    if (e.address !== REGISTRY && e.address !== CREDIT) continue
+    const a = e.args as Record<string, never>
+    const id = a.id as bigint | undefined
+    if (id === undefined || e.event === "TransferSingle") continue
+    if (e.event === "ProjectRegistered") {
+      out.set(id, {
+        state: 1,
+        certifier: SILENT_REASSIGNMENT.get(id) ?? ZERO,
+        pddHash: a.pdd_hash,
+        vHash: ZERO_HASH,
+        rHash: ZERO_HASH,
+        verifiedT: zero,
+        criteriaPacked: zero,
+        ciBps: zero,
+        reward: zero,
+        minted: zero,
+        retired: zero,
+        revoked: zero,
+      })
+      continue
+    }
+    const p = out.get(id)!
+    if (e.event === "CertifierAssigned") {
+      p.certifier = SILENT_REASSIGNMENT.get(id) ?? a.certifier
+      if (p.state === 1) p.state = 2
+    }
+    if (e.event === "ProjectValidated") Object.assign(p, { vHash: a.v_hash, state: a.ok ? 3 : 4 })
+    if (e.event === "MonitoringReported") p.state = 5
+    if (e.event === "Verified") p.state = 6
+    if (e.event === "CreditsIssued") p.state = 7
+    if (e.event === "Revoked") p.state = 8
+    if (e.event === "MonitoringReported") p.rHash = a.r_hash
+    if (e.event === "Verified") Object.assign(p, { vHash: a.v_hash, verifiedT: a.verified_t, criteriaPacked: a.criteria_packed })
+    if (e.event === "CreditsIssued") Object.assign(p, { ciBps: a.ci_bps, reward: a.reward, minted: (a.reward as bigint) + (a.buffer as bigint) })
+    if (e.event === "Retired") p.retired += a.amount as bigint
+    if (e.event === "Revoked") p.revoked += (a.burned as bigint) + (a.from_buffer as bigint)
+  }
+  return out
+}
+
+export const ON_CHAIN: ReadonlyMap<bigint, OnChainProject> = deriveOnChain(HISTORY)
 
 export const HEAD = 125
 
@@ -217,8 +258,6 @@ export function fullChain(seed = "main", head = HEAD): FakeChain {
 /** The fixture cut at a block: only entries at or below it. */
 export function chainAt(seed: string, head: number): FakeChain {
   const entries = HISTORY.filter((e) => e.block <= head)
-  const registered = entries.filter((e) => e.event === "ProjectRegistered" && e.address === REGISTRY)
-  const ids = new Set(registered.map((e) => e.args.id as bigint))
-  const onChain = new Map([...ON_CHAIN].filter(([id]) => ids.has(id)))
-  return { seed, head, logs: encodeLogs(seed, entries), onChain, nextId: BigInt(ids.size + 1) }
+  const onChain = deriveOnChain(entries)
+  return { seed, head, logs: encodeLogs(seed, entries), onChain, nextId: BigInt(onChain.size + 1) }
 }

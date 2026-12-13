@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
+import { parseDeployment } from "./chains"
 import { logKey } from "./events"
 import { selectProject, selectProjectEvents, selectProjects } from "./selectors"
 import {
@@ -24,6 +25,7 @@ import {
   encodeLogs,
   fakeReader,
   fullChain,
+  HISTORY,
   type FakeChain,
 } from "./test/fixture"
 
@@ -192,6 +194,15 @@ describe("replay", () => {
     assert.equal(s.totals.projects, 3)
   })
 
+  for (const [event, id] of [["CreditsIssued", b(1)], ["Retired", b(5)], ["ProjectValidated", b(2)], ["Revoked", b(3)]] as const) {
+    it(`fails when a ${event} log for project ${id} is missing`, async () => {
+      const chain = fullChain()
+      const drop = HISTORY.findIndex((e) => e.event === event && e.args.id === id)
+      chain.logs = chain.logs.filter((_, i) => i !== drop)
+      await assert.rejects(readFull(chain), isSnapshotError("incomplete"))
+    })
+  }
+
   it("fails when logs and next_id disagree", async () => {
     const chain = fullChain()
     chain.logs = chain.logs.filter((l, i) => !(i === 2))
@@ -264,6 +275,33 @@ describe("chain changes", () => {
     const s = await readSnapshotWithRebuild(reader, deployment, null)
     assert.equal(s.head.hash, blockHash("b", HEAD))
     assert.ok(s.events.every((e) => e.ref.blockHash === blockHash("b", e.ref.blockNumber)))
+  })
+
+  it("rejects head-block logs from another fork", async () => {
+    const chain = { ...fullChain("main"), head: 122 }
+    chain.logs = chain.logs.filter((l) => l.blockNumber! <= b(122))
+    const last = chain.logs[chain.logs.length - 1]
+    chain.logs[chain.logs.length - 1] = { ...last, blockHash: blockHash("fork", 122) }
+    const { reader } = fakeReader({ chain })
+    await assert.rejects(readSnapshot(reader, deployment, null), isSnapshotError("chain-changed"))
+  })
+
+  it("does not reuse a snapshot after any deployment address changes", async () => {
+    const { reader, calls } = fakeReader({ chain: fullChain() })
+    const before = await readSnapshot(reader, deployment, null)
+    const moved = parseDeployment({
+      chainId: 31337,
+      registry: deployment.registry,
+      carbonCredit: "0x5555555555555555555555555555555555555555",
+      credibilityIndex: deployment.credibilityIndex,
+      deployBlock: 100,
+    })!
+    calls.getLogs.length = 0
+    // A fresh read from the deploy block finds no Retired logs at the new
+    // address, so the counters disagree and nothing stale is published.
+    await assert.rejects(readSnapshot(reader, moved, before, { chunkSize: b(50) }), isSnapshotError("incomplete"))
+    assert.deepEqual(calls.getLogs, ["100-125"])
+    assert.notEqual(moved.key, before.deployment.key)
   })
 
   it("rejects two hashes for one block across merged reads", () => {

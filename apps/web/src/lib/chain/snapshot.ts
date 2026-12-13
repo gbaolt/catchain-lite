@@ -33,8 +33,25 @@ export function projectStateOf(code: number): ProjectState | null {
   return PROJECT_STATES[code - 1] ?? null
 }
 
-/** Current values of projects(id) at the snapshot head. */
-export type OnChainProject = { state: number; certifier: Address }
+/**
+ * Contract state of one project at the snapshot head: projects(id) from the
+ * Registry plus the per-id counters of CarbonCredit. Every field is checked
+ * against the events, so a missing log fails the read instead of showing zero.
+ */
+export type OnChainProject = {
+  state: number
+  certifier: Address
+  pddHash: Hex
+  vHash: Hex
+  rHash: Hex
+  verifiedT: bigint
+  criteriaPacked: bigint
+  ciBps: bigint
+  reward: bigint
+  minted: bigint
+  retired: bigint
+  revoked: bigint
+}
 
 export type Issuance = {
   ciBps: bigint
@@ -61,7 +78,14 @@ export type ProjectRecord = {
   assignments: { certifier: Address; ref: LogRef }[]
   validation: { ok: boolean; vHash: Hex; ref: LogRef } | null
   monitoring: { onTime: boolean; disclosed: bigint; rHash: Hex; ref: LogRef } | null
-  verification: { certifier: Address; verifiedT: bigint; criteria: Criterion[]; vHash: Hex; ref: LogRef } | null
+  verification: {
+    certifier: Address
+    verifiedT: bigint
+    criteriaPacked: bigint
+    criteria: Criterion[]
+    vHash: Hex
+    ref: LogRef
+  } | null
   /** null means never issued, which is different from an issuance of zero. */
   issuance: Issuance | null
   retired: bigint
@@ -112,13 +136,14 @@ export interface ChainReader {
   /** Logs of the Registry and CarbonCredit in [fromBlock, toBlock]. */
   getLogs(fromBlock: bigint, toBlock: bigint): Promise<RawLog[]>
   readNextId(blockNumber: bigint): Promise<bigint>
+  /** One batched call per invocation, pinned to blockNumber. */
   readProjects(ids: readonly bigint[], blockNumber: bigint): Promise<OnChainProject[]>
 }
 
 export type ReadOptions = {
   /** Blocks per eth_getLogs call. Halved on failure down to one block. */
   chunkSize?: bigint
-  /** Projects per batch of projects(id) reads. */
+  /** Projects per batched contract read. */
   batchSize?: number
   signal?: AbortSignal
 }
@@ -259,6 +284,7 @@ export function buildSnapshot(input: {
     applyProjectEvent(project, event, totals)
   }
 
+  for (const p of projects.values()) reconcile(p, onChain.get(p.id)!)
   totals.gross = totals.reward + totals.buffer
   totals.revoked = totals.revokedBurned + totals.revokedFromBuffer
   const stateCounts = emptyCounts(PROJECT_STATES)
@@ -300,6 +326,7 @@ function applyProjectEvent(
       project.verification = {
         certifier: a.certifier,
         verifiedT: a.verifiedT,
+        criteriaPacked: a.criteriaPacked,
         criteria: decodeCriteria(a.criteriaPacked),
         vHash: a.vHash,
         ref: event.ref,
@@ -336,6 +363,41 @@ function applyProjectEvent(
   }
 }
 
+const ZERO_HASH: Hex = `0x${"0".repeat(64)}`
+const AFTER_VALIDATION: readonly ProjectState[] = ["VALIDATED", "REPORTED", "VERIFIED", "ISSUED"]
+
+/** Throws "incomplete" when the folded events disagree with contract state at the head. */
+function reconcile(p: ProjectRecord, chain: OnChainProject) {
+  const zero = BigInt(0)
+  const lastVHash = p.verification?.vHash ?? p.validation?.vHash ?? ZERO_HASH
+  const checks: [string, unknown, unknown][] = [
+    ["pdd_hash", p.registration.pddHash, chain.pddHash],
+    ["v_hash", lastVHash, chain.vHash],
+    ["r_hash", p.monitoring?.rHash ?? ZERO_HASH, chain.rHash],
+    ["verified_t", p.verification?.verifiedT ?? zero, chain.verifiedT],
+    ["criteria_packed", p.verification?.criteriaPacked ?? zero, chain.criteriaPacked],
+    ["ci_bps", p.issuance?.ciBps ?? zero, chain.ciBps],
+    ["reward", p.issuance?.reward ?? zero, chain.reward],
+    ["minted", p.issuance?.gross ?? zero, chain.minted],
+    ["retired", p.retired, chain.retired],
+    ["revoked", p.revocation ? p.revocation.burned + p.revocation.fromBuffer : zero, chain.revoked],
+    [
+      "state",
+      true,
+      (p.state === "REGISTERED" || p.assignments.length > 0) &&
+        (p.state !== "REJECTED" || p.validation?.ok === false) &&
+        (!AFTER_VALIDATION.includes(p.state) || p.validation?.ok === true) &&
+        (p.state === "REVOKED") === (p.revocation !== null),
+    ],
+  ]
+  for (const [field, fromEvents, fromChain] of checks) {
+    if (typeof fromEvents === "string" && typeof fromChain === "string") {
+      if (fromEvents.toLowerCase() === fromChain.toLowerCase()) continue
+    } else if (fromEvents === fromChain) continue
+    throw new SnapshotError("incomplete", `Project ${p.id}: events disagree with ${field} at the head block`)
+  }
+}
+
 function assignmentOf(event: CertifierAssignedEvent) {
   return { certifier: event.args.certifier, ref: event.ref }
 }
@@ -353,7 +415,7 @@ async function readOnChain(
     const batch = ids.slice(i, i + size)
     const rows = await reader.readProjects(batch, blockNumber)
     if (rows.length !== batch.length) {
-      throw new SnapshotError("incomplete", "projects(id) batch returned the wrong number of rows")
+      throw new SnapshotError("incomplete", "Project batch returned the wrong number of rows")
     }
     batch.forEach((id, k) => out.set(id, rows[k]))
   }
@@ -397,6 +459,9 @@ export async function readSnapshot(
 
   const fresh = await readEvents(reader, deployment, from, head.number, options)
   const events = mergeEvents(base, fresh)
+  if (events.some((e) => e.ref.blockNumber === head.number && e.ref.blockHash !== head.hash)) {
+    throw new SnapshotError("chain-changed", `Logs of block ${head.number} come from another fork`)
+  }
   const ids = events.filter((e) => e.name === "ProjectRegistered").map((e) => e.args.id)
 
   const nextId = await reader.readNextId(head.number)

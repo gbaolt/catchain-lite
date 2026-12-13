@@ -42,7 +42,7 @@ export type Deployment = {
   carbonCredit: Address
   credibilityIndex: Address
   deployBlock: bigint
-  /** Stable identity: chain, registry address and deploy block. */
+  /** Stable identity: chain, all three addresses and deploy block. */
   key: string
 }
 
@@ -74,7 +74,7 @@ export function parseDeployment(raw: unknown): Deployment | null {
     carbonCredit,
     credibilityIndex,
     deployBlock,
-    key: `${r.chainId}:${registry.toLowerCase()}:${deployBlock}`,
+    key: [r.chainId, registry, carbonCredit, credibilityIndex, deployBlock].join(":").toLowerCase(),
   }
 }
 
@@ -92,21 +92,20 @@ const clients = new Map<string, PublicClient>()
 
 /** Wallet-free read target for one chain. Never holds a signer. */
 export function getReadTarget(chainId: ReadChainId): ReadTarget {
-  const rpcUrl = RPC_URLS[chainId]
-  if (!rpcUrl) {
-    return { status: "unavailable", chainId, reason: "rpc", message: "Network unavailable" }
-  }
   const deployment = findDeployment(chainId)
   if (!deployment) {
     return { status: "unavailable", chainId, reason: "deployment", message: "Deployment unavailable" }
+  }
+  const rpcUrl = RPC_URLS[chainId]
+  if (!rpcUrl) {
+    return { status: "unavailable", chainId, reason: "rpc", message: "Network unavailable" }
   }
   const cacheKey = `${chainId}:${rpcUrl}`
   let client = clients.get(cacheKey)
   if (!client) {
     client = createPublicClient({
       chain: VIEM_CHAINS[chainId],
-      // JSON-RPC batching sends each round of projects(id) reads as one request.
-      transport: http(rpcUrl, { batch: { batchSize: 100 } }),
+      transport: http(rpcUrl),
     }) as PublicClient
     clients.set(cacheKey, client)
   }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 
-import { findDeployment, parseDeployment, parseReadChainSlug } from "./chains"
+import { findDeployment, getReadTarget, parseDeployment, parseReadChainSlug } from "./chains"
 import { decodeCriteria, formatBps } from "./criteria"
 import { compareDigest, digestReferences } from "./digest"
 import { readSnapshot } from "./snapshot"
@@ -16,10 +16,13 @@ const valid = {
 }
 
 describe("deployment metadata", () => {
-  it("accepts a complete entry and keys it by chain, registry and deploy block", () => {
+  it("accepts a complete entry and keys it by chain, all three addresses and deploy block", () => {
     const d = parseDeployment(valid)!
     assert.equal(d.deployBlock, BigInt(100))
-    assert.equal(d.key, "31337:0x1111111111111111111111111111111111111111:100")
+    assert.equal(
+      d.key,
+      "31337:0x1111111111111111111111111111111111111111:0x2222222222222222222222222222222222222222:0x3333333333333333333333333333333333333333:100",
+    )
   })
 
   it("rejects missing, zero or malformed addresses, unknown chains and bad blocks", () => {
@@ -35,6 +38,13 @@ describe("deployment metadata", () => {
     assert.equal(findDeployment(31337, [valid])?.chainId, 31337)
     assert.equal(findDeployment(11155111, [valid]), null)
     assert.equal(findDeployment(31337, [valid, { ...valid, deployBlock: 7 }]), null)
+  })
+
+  it("reports a missing deployment before a missing RPC URL", () => {
+    // The checked-in deployment list is empty and tests set no RPC URL.
+    const target = getReadTarget(31337)
+    assert.equal(target.status, "unavailable")
+    assert.equal(target.status === "unavailable" && target.message, "Deployment unavailable")
   })
 
   it("maps network slugs to chain ids", () => {
