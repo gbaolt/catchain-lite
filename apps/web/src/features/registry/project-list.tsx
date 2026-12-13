@@ -17,7 +17,7 @@ import { PROJECT_STATES, type ProjectRecord, type ProjectState, type Snapshot } 
 import { formatQuantity } from "@/lib/format"
 import { SORT_KEYS, useDashboardQuery, type SortKey } from "@/lib/url-state"
 
-import { clearHash, hashTarget } from "./hash-target"
+import { clearHash, hashTarget, useHashTarget } from "./hash-target"
 import { useProjectHref } from "./project-href"
 import { filterProjects } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"
@@ -237,10 +237,10 @@ function useScrollToProjectHash(
   // The page write in flight. nuqs writes the URL after a short throttle; dropping the hash before
   // then would replace the URL with the old page, and nuqs would sync back to it.
   const pageWrite = useRef<Promise<unknown>>(Promise.resolve())
+  // The hash as it is now: Back or a new link can replace it while work is pending, and only the
+  // project it names now may move the page or be scrolled to.
+  const id = useHashTarget("project")
   useEffect(() => {
-    // Read the live hash on every run: Back or a new link can replace it while work is pending,
-    // and only the project it names now may move the page or be scrolled to.
-    const id = hashTarget("project")
     if (id === null) return
     const index = rows.findIndex((project) => project.id.toString() === id)
     if (index === -1) {
@@ -279,7 +279,7 @@ function useScrollToProjectHash(
       cancelled = true
       cancelAnimationFrame(frame)
     }
-  }, [rows, pageSize, urlPage, setQuery])
+  }, [id, rows, pageSize, urlPage, setQuery])
 }
 
 function ProjectTable({ rows }: { rows: ProjectRecord[] }) {

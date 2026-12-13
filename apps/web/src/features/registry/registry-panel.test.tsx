@@ -496,19 +496,23 @@ describe("RegistryPanel pagination", () => {
       }
     })
 
-    it("does not move the page for a project whose hash was replaced before the write", async () => {
+    it("follows a hash replaced before the page write to the project it now names", async () => {
       vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] })
       try {
         mockViewport(false)
         onScreen("LI")
         const updates: UrlUpdateEvent[] = []
-        window.location.hash = "#project-10" // on phone page 4, but the URL says page 2
+        window.location.hash = "#project-10" // phone page 4, but the URL says page 2
         renderPanel("?network=anvil&page=2", (event) => updates.push(event))
-        window.location.hash = "#project-5" // Back to an entry that returns to project 5, on page 2
-        await act(async () => vi.advanceTimersToNextFrame())
-        await act(async () => vi.advanceTimersToNextFrame())
-        expect(updates.some((event) => event.searchParams.get("page") === "4")).toBe(false)
-        expect(footer("4 to 6 of 12 projects")).toBeInTheDocument()
+        // Back to an entry that returns to project 8, on phone page 3, before the write for page 4.
+        await act(async () => {
+          window.location.hash = "#project-8"
+          window.dispatchEvent(new HashChangeEvent("hashchange"))
+        })
+        for (let frame = 0; frame < 4; frame++) await act(async () => vi.advanceTimersToNextFrame())
+        expect(updates.map((event) => event.searchParams.get("page"))).toEqual(["3"])
+        expect(footer("7 to 9 of 12 projects")).toBeInTheDocument()
+        expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("link", { name: "Project #8" }).closest("li"))
       } finally {
         vi.useRealTimers()
       }

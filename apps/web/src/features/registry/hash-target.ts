@@ -1,9 +1,17 @@
+import { useSyncExternalStore } from "react"
+
 /**
  * The project id in a "#<prefix>-<id>" hash, which "Back to registry" adds to point at the row
  * the reader left from, or null.
  */
-export function hashTarget(prefix: "project" | "issuance"): string | null {
-  return new RegExp(`^#${prefix}-(\\d{1,78})$`).exec(window.location.hash)?.[1] ?? null
+export function hashTarget(prefix: RowPrefix): string | null {
+  return parseHash(window.location.hash, prefix)
+}
+
+type RowPrefix = "project" | "issuance"
+
+function parseHash(hash: string, prefix: RowPrefix) {
+  return new RegExp(`^#${prefix}-(\\d{1,78})$`).exec(hash)?.[1] ?? null
 }
 
 /**
@@ -13,4 +21,24 @@ export function hashTarget(prefix: "project" | "issuance"): string | null {
  */
 export function clearHash() {
   window.history.replaceState(null, "", window.location.pathname + window.location.search)
+}
+
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange)
+  window.addEventListener("popstate", onChange)
+  return () => {
+    window.removeEventListener("hashchange", onChange)
+    window.removeEventListener("popstate", onChange)
+  }
+}
+
+const currentHash = () => window.location.hash
+const noHash = () => ""
+
+/**
+ * hashTarget as state, so a hash that changes on its own (Back between entries of the same page,
+ * an edited hash) re-renders the reader. Navigations and history writes re-render it anyway.
+ */
+export function useHashTarget(prefix: RowPrefix): string | null {
+  return parseHash(useSyncExternalStore(subscribeToHash, currentHash, noHash), prefix)
 }
