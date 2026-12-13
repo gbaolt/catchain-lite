@@ -127,7 +127,7 @@ function Outcome({ result, reference, label }: { result: Result; reference: Dige
     return (
       <>
         <OutcomeTitle icon={<MinusIcon />} badge="No on-chain hash" title={label} />
-        <p className="text-muted-foreground">This event has no recorded document hash, so there is nothing to compare.</p>
+        <p>This event has no recorded document hash, so there is nothing to compare.</p>
       </>
     )
   }
@@ -137,7 +137,7 @@ function Outcome({ result, reference, label }: { result: Result; reference: Dige
       return (
         <>
           <OutcomeTitle icon={<FileUpIcon />} title={label} />
-          <p className="text-muted-foreground">Choose a PDF to compare with the recorded SHA-256 hash.</p>
+          <p>Choose a PDF to compare with the recorded SHA-256 hash.</p>
           {digest}
         </>
       )
@@ -145,14 +145,14 @@ function Outcome({ result, reference, label }: { result: Result; reference: Dige
       return (
         <>
           <OutcomeTitle icon={<FileUpIcon />} title={label} file={result.fileName} />
-          <p className="text-muted-foreground">Hashing the PDF in this browser.</p>
+          <p>Hashing the PDF in this browser.</p>
         </>
       )
     case "match":
       return (
         <>
           <OutcomeTitle icon={<CheckIcon />} badge="Match" title={label} file={result.fileName} />
-          <p className="text-muted-foreground">The PDF and recorded document have identical bytes.</p>
+          <p>The PDF and recorded document have identical bytes.</p>
           {digest}
         </>
       )
@@ -160,7 +160,7 @@ function Outcome({ result, reference, label }: { result: Result; reference: Dige
       return (
         <>
           <OutcomeTitle icon={<XIcon />} badge="Mismatch" destructive title={label} file={result.fileName} />
-          <p className="text-muted-foreground">The PDF differs from the recorded SHA-256 hash.</p>
+          <p>The PDF differs from the recorded SHA-256 hash.</p>
           {digest}
         </>
       )
@@ -168,7 +168,7 @@ function Outcome({ result, reference, label }: { result: Result; reference: Dige
       return (
         <>
           <OutcomeTitle icon={<FileWarningIcon />} badge="File error" destructive title={label} file={result.fileName} />
-          <p className="text-muted-foreground">The browser could not read this file. Choose a readable PDF.</p>
+          <p>The browser could not read this file. Choose a readable PDF.</p>
         </>
       )
   }
@@ -192,7 +192,7 @@ function OutcomeTitle({
       {icon}
       {badge === undefined ? null : <Badge variant={destructive ? "destructive" : "secondary"}>{badge}</Badge>}
       <span className="font-medium">{title}</span>
-      {file === undefined ? null : <span className="min-w-0 truncate text-muted-foreground">{file}</span>}
+      {file === undefined ? null : <span className="min-w-0 truncate">{file}</span>}
     </div>
   )
 }
