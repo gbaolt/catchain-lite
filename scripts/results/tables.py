@@ -78,7 +78,7 @@ def emit(stem: str, numeric: pd.DataFrame | None, display: pd.DataFrame, align: 
              " & ".join(tex_escape(c) for c in display.columns) + r" \\", r"\midrule"]
     for _, row in display.iterrows():
         cells = [tex_escape(v) for v in row.tolist()]
-        if str(row.iloc[0]).startswith("Total"):
+        if str(row.iloc[0]).startswith("Total") or (stem == "Tab_T5-03_lifecycle" and row.iloc[0] == "retire_overwrite"):
             lines.append(r"\midrule")
         lines.append(" & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
@@ -244,7 +244,8 @@ def t1_03() -> None:
         {"Metric": "contract ≠ Python reference", "Value": mism},
     ])
     emit("Tab_T1-03_ci_error", num, disp, "lr")
-    VERDICTS["H7"] = dict(n=len(d), max_err=float(err.max()), violations=viol_range + viol_cons + mism)
+    VERDICTS["H7"] = dict(n=len(d), mean_err=float(err.mean()), sd_err=float(err.std(ddof=1)),
+                          max_err=float(err.max()), violations=viol_range + viol_cons + mism)
 
 
 # ------------------------------------------------------------------ T1-04 assignment
@@ -320,9 +321,10 @@ def t2_01() -> None:
     cr = d[d.metric == "ahp_cr"].value.astype(float)
     chk = read("T2-01_onchain_check.csv")
     emit("Tab_T2-01_sensitivity", pd.DataFrame(num), pd.DataFrame(disp), "lrrr")
-    w = pd.DataFrame(num)
-    wmax = w[w.factor_group.isin(["weight_objective", "weight_subjective"])].max_abs_delta_bps.max()
-    VERDICTS["H4"] = dict(weight_max=float(wmax), cr_max=float(cr.max()),
+    weights = delta[delta.factor_group.isin(["weight_objective", "weight_subjective"])]
+    subjective = weights[weights.factor_group == "weight_subjective"]
+    VERDICTS["H4"] = dict(weight_max=float(weights.absd.max()), weight_n=len(weights),
+                          subjective_max=float(subjective.absd.max()), cr_max=float(cr.max()),
                           onchain_match=None if chk is None else int(chk.match.astype(bool).sum()),
                           onchain_n=None if chk is None else len(chk), settings=int(d[d.metric == "delta_bps"].shape[0]))
 
@@ -335,6 +337,79 @@ FN_ORDER = ["setWeights", "addCertifier", "setAffiliation", "publishGoal", "regi
             "retire", "certify", "revoke"]
 
 
+LIFECYCLE = ["registerProject", "assignCertifier", "validate", "submitMonitoringReport",
+             "verifyProject", "approveIssuance", "retire"]
+WORKLOAD = ROOT / "packages/params/scenarios/workload_N10.json"
+
+
+def gas_groups(g):
+    """Keep the 16 Table B3 comparisons, separating repeated calls by recorded state."""
+    for fn in FN_ORDER:
+        calls = g[g.function == fn]
+        if fn in ("retire", "safeTransferFrom"):
+            for state, h in calls.groupby("state", sort=False):
+                if fn == "retire":
+                    label = "retire (new year)" if state == "new" else "retire_overwrite"
+                else:
+                    label = f"{fn} ({state})"
+                yield label, h.estimated_gas.unique().item(), h
+        elif not calls.empty:
+            yield fn, calls.estimated_gas.unique().item(), calls
+
+
+def lifecycle_trace(g, life):
+    """Replay chain_experiments.py:326-380. Each preload reserves project IDs 1..N."""
+    work = pd.DataFrame(json.loads(WORKLOAD.read_text())["projects"])
+    keys = ["input_size", "call"]
+    calls = g[g.function.isin(LIFECYCLE)].copy()
+    # rec() strips the suffix, so recover the second retirement from state.
+    repeat = (calls.function == "retire") & (calls.state == "overwrite")
+    calls.loc[repeat, "function"] = "retire_overwrite"
+    gas = calls.pivot(index=keys, columns="function", values="gas_used")
+    states = calls.pivot(index=keys, columns="function", values="state")
+    expected = pd.MultiIndex.from_product([sorted(g.input_size.unique()), work.index], names=keys)
+    if not gas.index.equals(expected) or gas.isna().any().any():
+        raise ValueError("Incomplete T5-01 project calls")
+    i = gas.index.get_level_values("call")
+    for fn, first in [("submitMonitoringReport", i < 4), ("approveIssuance", i == 0),
+                      ("retire", True), ("retire_overwrite", False)]:
+        if not (states[fn] == np.where(first, "new", "overwrite")).all():
+            raise ValueError(f"Unexpected T5-01 state for {fn}")
+    trace = gas[LIFECYCLE + ["retire_overwrite"]].astype(int).reset_index()
+    trace["project_id"] = trace.input_size + trace.call + 1
+    trace["sum_gas"] = trace[LIFECYCLE].sum(axis=1)
+    ids = ["input_size", "project_id"]
+    trace = trace.merge(life[ids + ["lifecycle_gas"]], on=ids, how="outer", validate="1:1")
+    if not trace.sum_gas.eq(trace.lifecycle_gas).all():
+        raise ValueError("T5-03 does not match the seven recorded calls")
+    trace["report"] = np.where(trace.call < 4, "first", "later")
+    trace["weights"] = np.where(trace.call == 0, "lock", "locked")
+    trace["verified_t"] = trace.call.map(work.verified_t)
+    trace["met"] = np.where(trace.verified_t >= trace.call.map(work.expected_t), "yes", "no")
+    return trace
+
+
+def lifecycle_table(trace):
+    # Keep observed ranges within each branch, including small calldata differences.
+    rows, display = [], []
+    groups = list(trace.groupby(["report", "weights", "met"], sort=False))
+    groups += [(("Mean", "all", "all"), trace), (("retire_overwrite", "-", "-"), trace)]
+    for (report, weights, met), group in groups:
+        separate = report == "retire_overwrite"
+        year = "old" if separate else "new"
+        column = "retire_overwrite" if separate else "sum_gas"
+        row = {"Report or call": report, "Weights": weights, "Met": met, "Year": year}
+        for n, values in group.groupby("input_size")[column]:
+            lo, hi = values.min(), values.max()
+            rows.append(dict(N=n, report=report, weights=weights, met=met, year=year,
+                             n=len(values), minimum=lo, maximum=hi, mean=values.mean()))
+            row["Count"] = len(values)
+            row[f"N={n}"] = (f"{values.mean():,.0f}" if report == "Mean" else
+                             f"{lo:,}" if lo == hi else f"{lo:,}--{hi:,}")
+        display.append(row)
+    emit("Tab_T5-03_lifecycle", pd.DataFrame(rows), pd.DataFrame(display))
+
+
 def t5_01() -> None:
     g = read("T5-01_gas.csv")
     if g is None:
@@ -343,21 +418,18 @@ def t5_01() -> None:
     g["gas_used"] = g.gas_used.astype(float)
     num, disp = [], []
     sizes = sorted(g.input_size.unique())
-    for fn in FN_ORDER:
-        for est, h in g[g.function == fn].groupby("estimated_gas"):
-            label = fn + (" (warm)" if fn in ("safeTransferFrom", "retire") and est < 50_000 else "")
-            s1 = summ(h[h.input_size == sizes[0]].gas_used)
-            s_all = summ(h.gas_used)
-            by_n = {int(n): h[h.input_size == n].gas_used.mean() for n in sizes}
-            n_lo, n_hi = by_n.get(10), by_n.get(1000)
-            n_diff = (n_hi - n_lo) / n_lo if n_lo and n_hi else math.nan
-            dev = (s_all["mean"] - est) / est
-            num.append(dict(function=label, estimated=est, n=s_all["n"], mean=s_all["mean"], sd=s_all["sd"],
-                            ci_low=s_all["ci_low"], ci_high=s_all["ci_high"], dev_vs_estimate=dev,
-                            n10_vs_n1000=n_diff, **{f"mean_N{k}": v for k, v in by_n.items()}))
-            disp.append({"Function": label, "Week 4 est.": f"{est / 1000:.0f}k", "Measured mean ± SD": pm(s_all["mean"], s_all["sd"]),
-                         "n": s_all["n"], "Δ vs est.": f"{dev:+.0%}", "Within ±25%": "yes" if abs(dev) <= 0.25 else "no",
-                         "N=10 → 1000": "--" if math.isnan(n_diff) else f"{n_diff:+.2%}"})
+    for label, est, h in gas_groups(g):
+        s_all = summ(h.gas_used)
+        by_n = {int(n): h[h.input_size == n].gas_used.mean() for n in sizes}
+        n_lo, n_hi = by_n.get(10), by_n.get(1000)
+        n_diff = (n_hi - n_lo) / n_lo if n_lo and n_hi else math.nan
+        dev = (s_all["mean"] - est) / est
+        num.append(dict(function=label, estimated=est, n=s_all["n"], mean=s_all["mean"], sd=s_all["sd"],
+                        ci_low=s_all["ci_low"], ci_high=s_all["ci_high"], dev_vs_estimate=dev,
+                        n10_vs_n1000=n_diff, **{f"mean_N{k}": v for k, v in by_n.items()}))
+        disp.append({"Function": label, "Week 4 est.": f"{est / 1000:.0f}k", "Measured mean ± SD": pm(s_all["mean"], s_all["sd"]),
+                     "n": s_all["n"], "Δ vs est.": f"{dev:+.0%}", "Within ±25%": "yes" if abs(dev) <= 0.25 else "no",
+                     "N=10 → 1000": "--" if math.isnan(n_diff) else f"{n_diff:+.2%}"})
     n = pd.DataFrame(num)
     emit("Tab_T5-01_gas", n, pd.DataFrame(disp), "lrrrrrr")
     VERDICTS["H5"] = dict(within=int((n.dev_vs_estimate.abs() <= 0.25).sum()), total=len(n),
@@ -366,15 +438,9 @@ def t5_01() -> None:
 
     life = read("T5-03_lifecycle.csv")
     if life is not None:
-        num, disp = [], []
-        for N, h in life.groupby("input_size"):
-            s = summ(h.lifecycle_gas)
-            num.append(dict(N=N, **s))
-            disp.append({"Stored projects N": f"{int(N):,}", "Lifecycles": s["n"], "Gas mean ± SD": pm(s["mean"], s["sd"]),
-                         "95% CI": f"[{s['ci_low']:,.0f}, {s['ci_high']:,.0f}]", "Δ vs 811k": f"{(s['mean'] - 811_000) / 811_000:+.1%}",
-                         "ETH at 1 / 10 / 30 gwei": " / ".join(f"{s['mean'] * g / 1e9:.4f}" for g in (1, 10, 30))})
-        emit("Tab_T5-03_lifecycle", pd.DataFrame(num), pd.DataFrame(disp), "rrrrrr")
-        VERDICTS["H5"]["lifecycle_max"] = float(pd.DataFrame(num)["mean"].max())
+        trace = lifecycle_trace(g, life)
+        lifecycle_table(trace)
+        VERDICTS["H5"]["lifecycle_max"] = float(trace.groupby("input_size").sum_gas.mean().max())
 
 
 # ------------------------------------------------------------------ T5-02 latency
@@ -431,7 +497,7 @@ def t7() -> None:
         s = summ(gap)
         p = gap.quantile([0.025, 0.5, 0.975]).tolist()
         num.append(dict(item="mc_gap_2050_t", **s, p2_5=p[0], p50=p[1], p97_5=p[2], crossings=int(cross)))
-        disp.append({"Experiment": "T7-01 US start ±3%, 1,000 draws",
+        disp.append({"Experiment": "T7-01 US start, normal (SD 3%)",
                      "Metric": "2050 gap (t)", "Mean ± SD": pm(s["mean"], s["sd"]),
                      "2.5 / 50 / 97.5 pct": f"{p[0]:,.0f} / {p[1]:,.0f} / {p[2]:,.0f}",
                      "Note or 95% CI": f"{int(cross)} of {s['n']:,} cross"})
@@ -477,8 +543,8 @@ def hypotheses() -> None:
         v = V["H2"]
         ok = v["conflicts"] == 0 and v["spread"] <= 2
         src = "contract" if v["onchain"] else "Python model"
-        add("H2", "Round-robin removes conflicts", "0 conflicts / 1,000, spread ≤ 2; random ≈ 50",
-            f"{v['conflicts']} conflicts ({src}), spread ≤ {v['spread']}; random {v['random_mean']:.1f}",
+        add("H2", "The filter excludes declared affiliations", "0 conflicts / 1,000, spread ≤ 2; random ≈ 50",
+            f"{src} filter: {v['conflicts']} declared conflicts by design; max spread {v['spread']}; random mean {v['random_mean']:.1f}",
             "Supported" if ok else "Rejected", "Tab_T1-04_assignment")
     if "H3a" in V:
         v, b = V["H3a"], V.get("H3b", {})
@@ -490,7 +556,7 @@ def hypotheses() -> None:
         v = V["H4"]
         ok = v["weight_max"] <= 100
         add("H4", "CI is stable under AHP weight error", "any weight ±20% moves CI ≤ 100 bps",
-            f"max {v['weight_max']:.0f} bps over {v['settings']} settings; CR ≤ {v['cr_max']:.4f}"
+            f"Max {v['weight_max']:.0f} bps in {v['weight_n']} weight tests; subjective max {v['subjective_max']:.0f} bps (equal scores)"
             + (f"; on-chain = Python {v['onchain_match']}/{v['onchain_n']}" if v["onchain_match"] is not None else ""),
             "Supported" if ok else "Rejected", "Tab_T2-01_sensitivity")
     if "H5" in V:
@@ -498,7 +564,7 @@ def hypotheses() -> None:
         pk = V.get("H5_packing", 0)
         ok = v["within"] == v["total"] and v.get("lifecycle_max", 1e9) <= 900_000 and v["max_n_diff"] < 0.01 and pk >= 20_000
         add("H5", "Gas is bounded and does not grow with N", "±25% of Table B3; lifecycle ≤ 900k; N effect < 1%; packing ≥ 20k",
-            f"{v['within']}/{v['total']} within ±25% (max {v['max_ratio']:.2f}× est.); lifecycle ≤ {v.get('lifecycle_max', 0):,.0f}; N effect ≤ {v['max_n_diff']:.2%}; packing saves {pk:,.0f}",
+            f"{v['within']}/{v['total']} within ±25% (max {v['max_ratio']:.2f}× est.); max mean lifecycle {v.get('lifecycle_max', 0):,.0f}; N effect ≤ {v['max_n_diff']:.2%}; packing saves {pk:,.0f}",
             "Supported" if ok else "Rejected", "Tab_T5-01_gas, Tab_T5-03_lifecycle, Tab_T2-03_packing")
     if "H6" in V:
         v = V["H6"]
@@ -508,8 +574,8 @@ def hypotheses() -> None:
     if "H7" in V:
         v = V["H7"]
         ok = v["max_err"] < 1 and v["violations"] == 0
-        add("H7", "Integer CI is exact to < 1 bps", "|error| < 1 bps on 10,000 inputs; 0 violations",
-            f"max {v['max_err']:.4f} bps on {v['n']:,} inputs; {v['violations']} violations",
+        add("H7", "Truncation loses less than 1 bp", "Truncation error < 1 bp on 10,000 inputs; 0 violations",
+            f"Sample ({v['n']:,}): {pm(v['mean_err'], v['sd_err'], 3)} bps, max {v['max_err']:.4f} bps; {v['violations']} violations",
             "Supported" if ok else "Rejected", "Tab_T1-03_ci_error")
     df = pd.DataFrame(rows)
     emit("Tab_hypotheses", df, df[["H", "Week 4 expectation", "Observed", "Verdict"]], "@{}lp{4.1cm}p{5.4cm}l@{}")

@@ -19,6 +19,8 @@
   },
   "H7": {
     "n": 10004,
+    "mean_err": 0.499765693722511,
+    "sd_err": 0.2887828999605338,
     "max_err": 0.9995,
     "violations": 0
   },
@@ -31,6 +33,8 @@
   },
   "H4": {
     "weight_max": 93.0,
+    "weight_n": 60,
+    "subjective_max": 0.0,
     "cr_max": 0.0013360848595390343,
     "onchain_match": 138,
     "onchain_n": 138,
@@ -52,7 +56,7 @@
         "dev_vs_estimate": 0.41891666666666666
       },
       {
-        "function": "retire",
+        "function": "retire (new year)",
         "dev_vs_estimate": 0.4364166666666667
       }
     ],

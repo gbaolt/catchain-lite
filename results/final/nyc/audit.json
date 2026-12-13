@@ -1,0 +1,85 @@
+{
+  "break_even": {
+    "emissions_2050_t": 3530991.527793817,
+    "goal_2050_t": 3240703.475523002,
+    "gap_2050_t": 290288.05227081524,
+    "increment_pp": 0.30263856885966445,
+    "reduction_2024_2030_pct": 5.242638568859665,
+    "reduction_2031_2050_pct": 4.782638568859665,
+    "constant_pct": 4.9021118162954735,
+    "substituted_t": 3240703.4755230034,
+    "residual_t": 1.3969838619232178e-09
+  },
+  "workbook": {
+    "start_t": 16210000,
+    "end_t": 12590000,
+    "decline_pct": 22.33189389265885,
+    "reduction_cagr_pct": 1.3942199471244754,
+    "arithmetic_reduction_pct": 1.1296729519244755
+  },
+  "comptroller": {
+    "start_t": 16200000,
+    "end_t": 12580000,
+    "decline_pct": 22.345679012345677,
+    "reduction_cagr_pct": 1.3951923228225471,
+    "arithmetic_reduction_pct": 1.128431727697819
+  },
+  "bau": {
+    "rate_raw": 0.011296729519244757,
+    "rate_rounded": 0.0113
+  },
+  "survey_approx_reduction_cagr_pct": 1.3708578630179824,
+  "workbook_minus_comptroller_t": {
+    "2005": 10000,
+    "2006": 10000,
+    "2007": 0,
+    "2008": 0,
+    "2009": 20000,
+    "2010": 20000,
+    "2011": 20000,
+    "2012": 20000,
+    "2013": 30000,
+    "2014": 20000,
+    "2015": 20000,
+    "2016": 20000,
+    "2017": 20000,
+    "2018": 30000,
+    "2019": 30000,
+    "2020": 30000,
+    "2021": 30000,
+    "2022": -10000,
+    "2023": 10000
+  },
+  "archived_t7": {
+    "gap_t": {
+      "n": 1000,
+      "mean": 295437.9293819717,
+      "sd": 104115.6768047414,
+      "p2_5": 102385.1345654897,
+      "p50": 291702.4288352574,
+      "p97_5": 504624.8079045731,
+      "crossings": 1
+    },
+    "first_crossing_by_seed": {
+      "1759": 2024
+    },
+    "eps_mean": 0.001458479033614302,
+    "eps_sample_sd": 0.02948624373216591,
+    "outside_3pct": 322
+  },
+  "sha256": {
+    "apps/analysis/src/catchain_analysis/model.py": "2e8acbe8b122aed52aa4703f42834b56f9e5185d3620924066da8386f459015b",
+    "results/DEVIATIONS.md": "da97240ba47d143fe4b141772e7807c3346717971d5648332676a5992b321123",
+    "apps/analysis/data_issues.md": "2f24d484f1b3d6e4ca1ce511c9dbd5e092571a4a947b9394abbec2b019622414",
+    "scripts/experiments/analysis_experiments.py": "da4ccb3eba979d498e49de682236f03e4a02b2b32853ce11de64c589991e8af1",
+    "results/final/nyc/excerpts.txt": "d83d5dd17c944093f73dfd4cd4adbc06b1144cd32e3bbcb5448b0805eb91b98a",
+    "apps/analysis/data/emissions_nyc.csv": "63cd40bcfa5c39973d15316915c6174f901d3cfc830f81486be7acdfa5eba4bf",
+    "results/final/nyc/comptroller.csv": "cd77316533d1b497f2e5a35fbf7d699325ddc6866ca4c87482380e3930a0b146",
+    "results/raw/T1-01_runs.csv": "3e9b2e7f0832e39983cc65a732fb2b9cbe3821095c8ce070f16360485468bd13",
+    "results/raw/T7-01_windows.csv": "deaf6b3b645973f02204ff9689ff3a18296e85eb8b9ba59babcd368f3fa8c607",
+    "results/raw/T1-01_summary.csv": "14c045ce5567f2692fe4a659b3e857efa0bed3facc7a773b884eaaf5a13ade2e",
+    "packages/params/seeds.json": "7fe61626df00148a35b9ad3396e4c078e49f783ed69c152efdb296d68118c287",
+    "results/raw/T7-01_montecarlo.csv": "6caf04b982368f33381758d1cebb69a08b38ab4190ba72217a6b4240ff43dd02",
+    "results/processed/Tab_T7_robustness.csv": "04fe6423e49c6c118a2f303491d06250151b22465afd0e173daa0b9f01de7f0f"
+  }
+}

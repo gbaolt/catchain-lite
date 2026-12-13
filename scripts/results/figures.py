@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from tables import gas_groups  # noqa: E402
 from paper_style import COLORS, GREY, LINES, MARKERS, save, setup  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,11 +67,12 @@ def fig_t1_04() -> None:
         rr_g = rr.assign(v=rr.value.astype(float), c=rr.certifier.astype(int)).groupby("c").v
         rr_label = "Round-robin model"
     conf_r = r[(r.method == "random") & (r.metric == "conflicts")].value.astype(float).mean()
-    conf_o = 0.0 if oc is None else oc[oc.metric == "conflicts"].value.astype(float).mean()
+    filtered = oc if oc is not None else r[r.method == "round_robin_python"]
+    conf_o = filtered[filtered.metric == "conflicts"].value.astype(float).mean()
     ax.bar(x - width / 2, rnd_m.mean().values, width, yerr=rnd_m.std().values, color=COLORS[0], hatch="//",
-           edgecolor="white", label=f"Random (baseline), {conf_r:.1f} conflicts")
+           edgecolor="white", label=f"Random, mean {conf_r:.1f} declared conflicts")
     ax.bar(x + width / 2, rr_g.mean().values, width, yerr=rr_g.std().values, color=COLORS[1],
-           edgecolor="white", label=f"{rr_label}, {conf_o:.0f} conflicts")
+           edgecolor="white", label=f"{rr_label} with filter, mean {conf_o:g}")
     ax.set_xticks(x, ["C1", "C2", "C3", "C4 (affiliated\nwith entity 1)"])
     ax.set_ylabel("Assignments per 1,000 (mean ± SD, 3 seeds)")
     ax.set_ylim(0, 330)
@@ -93,17 +95,14 @@ def fig_t2_01() -> None:
         vals = [delta[(delta.factor_group == fg) & (delta.profile == prof)].a.max() for fg, _ in groups]
         ax.barh(y + (k - 1) * h, vals, h, color=COLORS[k + 2], label=f"{prof} profile", hatch=["", "//", ".."][k],
                 edgecolor="white")
-    ax.axvline(100, color=GREY, linestyle="--", linewidth=0.8)
-    ax.text(104, len(groups) - 0.75, "H4 bound (100 bps)", fontsize=6.5, color=GREY)
+    ax.vlines(100, 1.5, 3.5, color=GREY, linestyle="--", linewidth=0.8)
+    ax.text(110, 3, "H4 weight limit (100 bps)", va="center", fontsize=7)
+    if delta.loc[delta.factor_group == "weight_subjective", "a"].max() == 0:
+        ax.text(5, 2, "0 bps", va="center", fontsize=7)
     ax.set_yticks(y, [g[1] for g in groups])
     ax.set_xlabel("max |ΔCI| (bps)")
     ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=3, columnspacing=1.0)
     save(fig, "Fig_T2-01_sensitivity")
-
-
-FN = ["setWeights", "addCertifier", "setAffiliation", "publishGoal", "registerProject", "assignCertifier",
-      "validate", "submitMonitoringReport", "verifyProject", "approveIssuance", "safeTransferFrom", "retire",
-      "certify", "revoke"]
 
 
 def fig_t5_01() -> None:
@@ -111,11 +110,7 @@ def fig_t5_01() -> None:
     if g is None:
         return
     g = g[g.gas_used.notna()]
-    rows = []
-    for fn in FN:
-        for est, h in g[g.function == fn].groupby("estimated_gas"):
-            warm = fn in ("safeTransferFrom", "retire") and est < 50_000
-            rows.append((fn + (" (warm)" if warm else ""), est, h.gas_used.astype(float).mean(), h.gas_used.astype(float).std()))
+    rows = [(label, est, h.gas_used.mean(), h.gas_used.std()) for label, est, h in gas_groups(g)]
     fig, ax = setup("lncs", 0.34)
     x = np.arange(len(rows))
     w = 0.4
@@ -127,7 +122,7 @@ def fig_t5_01() -> None:
     ax.errorbar(x - w / 2, est, yerr=[est * 0, est * 0.25], fmt="none", ecolor=GREY, elinewidth=0.6, capsize=1.5)
     ax.set_xticks(x, [r[0] for r in rows], rotation=35, ha="right")
     ax.set_ylabel("Gas (thousands)")
-    ax.legend(loc="upper left")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), ncol=2, columnspacing=1)
     save(fig, "Fig_T5-01_gas")
 
 

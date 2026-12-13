@@ -34,7 +34,9 @@ MANIFEST = [
     ("table", "Tab_T1-04_assignment", "T1-04", "H2", "results/raw/T1-04_random_baseline.csv;results/raw/T1-04_onchain.csv", "Table 7"),
     ("table", "Tab_T2-01_sensitivity", "T2-01", "H4", "results/raw/T2-01_sensitivity.csv;results/raw/T2-01_onchain_check.csv", "text, Sect. 5.4"),
     ("table", "Tab_T5-01_gas", "T5-01", "H5", "results/raw/T5-01_gas.csv", "Table 8"),
-    ("table", "Tab_T5-03_lifecycle", "T5-03", "H5", "results/raw/T5-03_lifecycle.csv", "Table 9"),
+    ("table", "Tab_T5-03_lifecycle", "T5-03", "H5",
+     "results/raw/T5-03_lifecycle.csv;results/raw/T5-01_gas.csv;packages/params/scenarios/workload_N10.json",
+     "Table 9"),
     ("table", "Tab_T2-03_packing", "T2-03", "H5", "results/raw/T2-03_gas.csv", "text, Sect. 5.5"),
     ("table", "Tab_T5-02_latency", "T5-02", "H6", "results/raw/T5-02_db_latency.csv", "text, Sect. 5.6"),
     ("table", "Tab_T1-03_ci_error", "T1-03", "H7", "results/raw/T1-03_ci_error.csv", "text, Sect. 5.4"),
@@ -91,8 +93,13 @@ def write_manifest() -> None:
         for i, (kind, stem, sid, hyp, src, use) in enumerate(MANIFEST, 1):
             path = f"results/tables/{stem}.csv" if kind == "table" else f"results/figures/{stem}.pdf"
             exists = (ROOT / path).is_file()
+            note = "" if exists else "missing: source data not produced"
+            if exists and stem == "Tab_T5-03_lifecycle":
+                with (ROOT / src.split(";")[0]).open(encoding="utf-8") as raw:
+                    source_date = next(csv.DictReader(raw))["run_date"]
+                note = f"Source run {source_date}. Table regenerated {today}."
             w.writerow([f"R{i}", kind, path, sid, hyp, src, cmd[kind], commit_of(src), today, "", use,
-                        "" if exists else "missing: source data not produced"])
+                        note])
     print(f"wrote {out.relative_to(ROOT)}")
 
 

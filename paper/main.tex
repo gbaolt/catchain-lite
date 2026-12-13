@@ -42,8 +42,8 @@
 
 \begin{document}
 
-\title{CATchain-Lite: an Ethereum Carbon Registry whose Attested Credibility Index Blocks 10 of 12 Misuse Cases}
-\titlerunning{CATchain-Lite: an Attested Credibility Index on Ethereum}
+\title{Who Sets the Yardstick? Reference-Point Gaming and Certifier Collusion in a Blockchain Carbon Registry}
+\titlerunning{Who Sets the Yardstick? Reference Points in a Carbon Registry}
 
 \author{Nguyen Do Tuan Minh \and Le Tran Gia Bao \and Nguyen Ngoc Hai Dang \and Nguyen Minh Dung}
 \authorrunning{Nguyen Do Tuan Minh et al.}
@@ -55,22 +55,21 @@ Vietnam National University Ho Chi Minh City, Vietnam\\
 \maketitle
 
 \begin{abstract}
-Carbon registries let an entity claim reductions it measured itself. CATchain-R weights each
-claim by a credibility index (CI) but leaves the CI inputs unchecked and uses real-valued
-arithmetic. We reproduce it on Ethereum as CATchain-Lite with four changes: the contract
-derives four of the five objective criteria from on-chain history (I1), stores the CI in basis
-points with packed weights (I2), assigns certifiers round-robin while skipping declared
-conflicts (I3), and recomputes the New York City scenario from the pinned source data (I5). We
-compare it with a PostgreSQL 16 registry with a hash-chained audit log (I4) on 14 misuse cases,
-10,004 CI inputs, 3,000 certifier assignments, 640 gas measurements on Anvil and 1,000 Monte Carlo
-draws. The contracts block or detect 10 of 12 misuse cases and both administrator attacks; the
-database misses both administrator attacks unless an external anchor is kept. Self-reported inputs
-(ablation B2) raise the CI of a late, undisclosed report by 1,340 bps. Round-robin assignment gives
-0 conflicts per 1,000 against 51.0~$\pm$~6.2 for random choice (3 seeds). The integer CI stays within
-0.9995 bps of the real value. Gas does not depend on the number of stored projects, but 3 of 16
-function variants exceed the Week~4 estimate by more than 25\% (up to 44\%), so H5 is rejected; a full project
-lifecycle costs 905k gas. Sepolia latency was not measured. Code and data are available
-on GitHub.\footnote{\url{\repourl} (release \texttt{\repotag}, commit \texttt{\repocommit}).}
+Who controls the inputs to a carbon credit's credibility index (CI)?
+We implement a subset of CATchain-R in Vyper and compare it with a PostgreSQL registry
+that chains audit records by hash. Four criteria derived from on-chain records
+still depend on deadlines, expected reductions, goals and disclosures chosen by
+the entity. Accepting self-reported scores instead raises the CI of a late report
+without disclosures by 1,340 basis points. Both systems block nine of twelve
+misuse cases and detect one more. Neither prevents undeclared collusion.
+The contracts prevent two additional administrator edits that the database
+detects with an external log hash for one and reconciliation for the other. Public state anchoring
+remains untested. In New York City's transport scenario, the recomputed
+US-aligned path exceeds its 2050 goal by 290,288~t. Perturbing initial emissions
+gives a central 95\% range of 102,385 to 504,625~t. Under Cancun rules on Anvil,
+mean lifecycle gas ranges from 905,165 to 905,249 across four registry sizes,
+above the registered 900,000 limit. We did not measure Sepolia latency.
+Code and raw data are available on GitHub.\footnote{\url{\repourl} (tag \texttt{\repotag}).}
 
 \keywords{Blockchain \and Carbon registry \and Smart contracts \and Credibility index \and Vyper \and Reproducibility}
 \end{abstract}
@@ -78,63 +77,45 @@ on GitHub.\footnote{\url{\repourl} (release \texttt{\repotag}, commit \texttt{\r
 % =====================================================================
 \section{Introduction}\label{sec:intro}
 
-Transport is the largest source of greenhouse-gas emissions in many cities, and municipal climate
-plans rely on reduction claims that the claimant also measures. Liu et al.~\cite{liu2026catchain}
+Liu et al.~\cite{liu2026catchain}
 proposed CATchain-R, a blockchain carbon registry in which each verified reduction is multiplied by
 a credibility index built from five objective criteria and five expert scores weighted with the
 analytic hierarchy process (AHP)~\cite{saaty1987ahp}. Credits that the CI withholds go to a locked
 buffer. The study evaluates the design with a system-dynamics model of New York City (NYC)
 transport emissions~\cite{liu2025repo,nyc2026dashboard}.
 
-Three gaps remain. First, the paper states that the criteria are ``evaluated by smart contracts''
-but does not say where the inputs come from; an entity that reports its own timeliness and
-disclosure scores can raise its CI. Second, the CI and reward use real numbers, which a contract
-cannot store exactly. Third, the paper does not measure gas, misuse resistance or certifier
-conflicts, and its spreadsheet contains hand-edited cells (\cref{sec:res-t1}).
-
-We build CATchain-Lite, a reduced reproduction in Vyper~\cite{vyperdocs}, and test it against a
-centralised PostgreSQL baseline under the hypotheses we registered in Week~4. We ask:
+CATchain-R leaves the source of the CI inputs unspecified and assumes real
+arithmetic. Its evaluation omits gas costs and certifier conflicts. We implement
+CATchain-Lite in Vyper~\cite{vyperdocs} and test three questions against the
+Week~4 plan.
 \begin{description}
   \item[RQ1] Which misuse cases do the contracts block that a database with an audit log does not?
-  \item[RQ2] Does the reproduced NYC scenario and the CI hold up under data and weight uncertainty?
+  \item[RQ2] Do the NYC scenario and the CI hold up under data and weight uncertainty?
   \item[RQ3] What does a project cost in gas, and does the cost grow with the registry size?
 \end{description}
-Our contributions are:
-\begin{itemize}
-  \item An attested CI (I1, I2): the contract computes timeliness, fulfilment, completeness and
-  transparency from its own records. Turning this off (ablation B2) lets a late report with no
-  disclosures gain 1,340 bps of CI.
-  \item A misuse comparison: 10 of 12 cases are blocked or detected by both systems, but only the
-  contracts stop the two administrator attacks without an external anchor.
-  \item A cost profile of 16 contract functions over 4 registry sizes, showing no growth with size
-  and the 3 functions where uncounted storage writes made our Week~4 estimates too low.
-  \item An open implementation with raw results and one-command regeneration~\cite{repo}.
-\end{itemize}
-\Cref{sec:related} reviews related work, \cref{sec:method} the method, \cref{sec:setup} the setup,
-\cref{sec:results} the results, \cref{sec:discussion} their assessment and \cref{sec:threats} the
-threats to validity.
+We quantify the effect of self-reporting by ablation, compare misuse outcomes
+against PostgreSQL and measure gas for 14 functions. We release the contracts,
+workloads and raw results~\cite{repo}.
 
 % =====================================================================
 \section{Related Work}\label{sec:related}
 
-\emph{Permissioned emission trading.} Yuan et al.~\cite{yuan2019hyperledger} implement an emission
-trading system on Hyperledger Fabric. Allowances are issued and approved by an administrator, so
-credibility rests on that administrator. CATchain-R~\cite{liu2026catchain} moves the decision to a
-formula, the CI, but keeps the certifier choice open.
+\emph{Registries.} Yuan et al.\ run emission trading on Hyperledger Fabric with allowances an
+administrator approves~\cite{yuan2019hyperledger}. KlimaDAO tokens inherit the quality of the
+off-chain registry they bridge~\cite{ballesteros2024klima}, and the CAD Trust aggregates registry
+records on a shared data layer~\cite{torrasvives2023cadtrust}; neither grades credits. CATchain-R
+grades them with the CI but leaves the certifier choice open~\cite{liu2026catchain}.
 
-\emph{Tokenised voluntary credits.} Ballesteros-Rodr\'iguez et al.~\cite{ballesteros2024klima}
-study KlimaDAO, which bridges credits issued by an off-chain registry into ERC-20 tokens. The token
-inherits the registry's quality; nothing on-chain grades it. A buffer of withheld credits, as in
-CATchain-R, is the on-chain analogue of the buffer pools of voluntary standards.
+\emph{Credit quality.} The ICVCM Core Carbon Principles benchmark credit integrity~\cite{icvcm2023ccp}.
+Badgley et al.\ find over-crediting in California's forest offsets~\cite{badgley2022overcrediting}
+and an undercapitalised buffer pool~\cite{badgley2022buffer}, the off-chain analogue of the
+CATchain-R buffer. Coglianese and Giles argue in an SSRN preprint (not peer reviewed) that third-party auditing cannot
+guarantee offset credibility~\cite{coglianese2025auditing}; T4-08 and T4-09 test that risk.
 
-\emph{Inputs and oracles.} Al Sadawi et al.~\cite{alsadawi2022oracle} survey how external data
-enters a contract and note that an oracle moves trust rather than removing it. We reduce the
-oracle surface by computing four criteria from events the contract itself recorded, and keep the
-remaining inputs (verified tonnes, expert scores) behind the assigned certifier's signature.
-
-\emph{Contract security.} Atzei et al.~\cite{atzei2017survey} classify Ethereum attacks; re-entrancy
-and missing access checks are the ones that apply to a mint-and-transfer registry. Our test cases
-T4-01 to T4-12 follow these classes. \Cref{tab:related} summarises the differences.
+\emph{Oracles and security.} Oracles shift trust to data providers~\cite{alsadawi2022oracle}.
+Here the certifier supplies verified tonnes and expert scores.
+T4-01 to T4-12 combine Ethereum attack classes~\cite{atzei2017survey} with
+registry-specific misuse; \cref{tab:related} compares the work.
 
 \begin{table}[t]
 \caption{Comparison with related work on the properties our research questions test.}\label{tab:related}
@@ -145,7 +126,7 @@ Work & Platform & Credibility weight & Criteria source & Certifier choice\\
 \midrule
 Yuan~\cite{yuan2019hyperledger} & Fabric & none & administrator & manual approval\\
 Ballesteros~\cite{ballesteros2024klima} & Ethereum, ERC-20 & none & off-chain registry & off-chain\\
-Al Sadawi~\cite{alsadawi2022oracle} & survey & n/a & oracle designs & n/a\\
+CAD Trust~\cite{torrasvives2023cadtrust} & shared data layer & none & source registries & off-chain\\
 Liu~\cite{liu2026catchain} & Ethereum (design) & CI, real & not specified & not specified\\
 \textbf{This work} & Ethereum, Vyper & CI in bps & 4 of 5 on-chain & round-robin, skip\\
 \bottomrule
@@ -177,7 +158,7 @@ DApp of Step~11 is out of scope for this report.
 \node[st,  right=of s4] (s5) {5 publishGoal\\write-once};
 \node[imp, right=of s5] (s6) {6 register +\\assign (I3)};
 \node[st,  right=of s6] (s7) {7 validate,\\report};
-\node[imp, right=of s7] (s8) {8 verifyProject\\attested (I1)};
+\node[imp, right=of s7] (s8) {8 verifyProject\\criteria (I1)};
 \node[imp, below=of s8] (s9) {9 CI, mint\\reward, buffer (I2)};
 \node[st,  left=of s9] (s10) {10 transfer,\\retire, revoke};
 \node[st,  left=of s10] (s11) {certify\\(gap covered)};
@@ -192,7 +173,7 @@ DApp of Step~11 is out of scope for this report.
 \node[lane, fill=yellow!6, fit=(s4)(s8)(s9)(s11)] {};
 \end{scope}
 \end{tikzpicture}
-\caption{Workflow of CATchain-Lite. Red boxes contain an improvement (I1 to I5). The blue lane runs
+\caption{Workflow of CATchain-Lite. Red boxes mark changes to the contract and analysis pipeline. The blue lane runs
 off-chain in Python; the yellow lane is contract calls on Anvil. The PostgreSQL baseline repeats
 Steps 5 to 10 with the same rules.}\label{fig:workflow}
 \end{figure}
@@ -207,31 +188,31 @@ r = \left\lfloor \frac{v\cdot \mathrm{CI}}{10^4}\right\rfloor,\qquad b = v - r,
 \end{equation}
 where $v$ is the verified reduction in tonnes, $r$ the credits minted to the entity and $b$ the
 credits minted to the buffer. One floor division bounds the CI error below 1 bps, and $r+b=v$ holds
-by construction. The twelve weights are packed into one 256-bit slot (16 bits each) and locked
-after the first issuance. In the worked example ($v=2{,}150$) the contract returns CI~$=7{,}736$,
-$r=1{,}663$ and $b=487$, the same as the Python reference.
+by construction. Separately, rounding $r$ down always moves the remainder of $v\cdot\mathrm{CI}/10^4$,
+under 1~t per issuance, into the buffer. The twelve weights are packed into one 256-bit slot (16 bits each) and locked
+after the first issuance. The Python test \fn{test\_ci\_worked\_example}
+gives CI $=7{,}736$, $r=1{,}663$ and $b=487$ for $v=2{,}150$.
 
-\subsection{Attested Criteria (I1) and Certifier Assignment (I3)}
+\subsection{Criteria Derived from On-chain Records (I1) and Certifier Assignment (I3)}
 The contract derives four criteria from its own state: timeliness is the share of the entity's
-reports submitted before the due date (block timestamp); fulfilment is the share of verified
+reports submitted on or before the due date (block timestamp); fulfilment is the share of verified
 projects that met the expected reduction; completeness is 10,000 if the entity's verified annual
 emissions are at or below its published goal; transparency is the number of the six disclosure
 items in the report mask, times 10,000/6. The reduction ratio $v/\text{baseline}$ and the five
 expert scores come from the assigned certifier in \fn{verifyProject}; any other caller reverts.
-\fn{assignCertifier} walks the certifier list from a stored pointer and skips a certifier that is
-the entity itself, is affiliated with it or has lost its role, so the entity cannot choose its auditor. If a certifier
+The entity sets each criterion's reference point (\cref{tab:refpoint}). \fn{assignCertifier} walks the certifier list from a stored pointer and skips a certifier that is
+the entity itself, is affiliated with it or has lost its role, so the entity cannot nominate its auditor, although it can time its registration (\cref{sec:threats}). If a certifier
 loses its role before verifying, the manager reassigns its open project and the state is kept.
 
 \subsection{Smart Contract Design}
 Three contracts implement Steps~4 to~10: \fn{Registry} (roles, goals, projects, statistics),
 \fn{CredibilityIndex} (packed weights, CI) and \fn{CarbonCredit} (ERC-1155~\cite{eip1155} tokens
-per project, built on snekmate). \Cref{tab:functions} lists the external functions. The lifecycle
-functions of \fn{Registry}, \fn{setWeights} and \fn{retire} carry Vyper's \fn{@nonreentrant} lock,
-\fn{approveIssuance} writes its state before the external mint, and the buffer account cannot transfer or retire. The runtime bytecode is 11,887,
-2,576 and 10,381 bytes, below the 24,576-byte limit of EIP-170~\cite{eip170}.
+per project, built on snekmate). \Cref{tab:functions} lists key calls. The lifecycle
+functions of \fn{Registry}, \fn{setWeights} and \fn{retire} carry Vyper's \fn{@nonreentrant} lock.
+\fn{approveIssuance} writes its state before the external mint.
 
 \begin{table}[t]
-\caption{External functions. Every call emits the event shown; revert messages are tested in T3.}\label{tab:functions}
+\caption{Selected functions, checks and events on successful calls.}\label{tab:functions}
 \centering\tabsize
 \begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llll@{}}
 \toprule
@@ -254,43 +235,39 @@ Function & Caller & Main checks (revert message) & Event\\
 \end{table}
 
 \subsection{Off-chain Pipeline (I5) and Baseline (I4)}
-Step~1 loads the authors' spreadsheet~\cite{liu2025repo}, checks its SHA-256 and reshapes NYC
+Step~1 loads the released spreadsheet~\cite{liu2025repo}, checks its SHA-256 and reshapes NYC
 transport emissions 2005--2023. Step~2 converts the AHP weights of the supplementary
 material~\cite{liu2026si} to bps. Step~3 recomputes the goal path $G_t$, the business-as-usual
 (BAU) path at the historical rate and the US-aligned path, with tokens $T_t=\max(0,E_t-G_t)$, and
 draws seeded workloads of $N=10$, 100 and 1,000 projects. The baseline runs Steps~5 to~10 as
 PL/pgSQL functions with the same revert messages, three database roles, and an audit log in which
-each row stores the SHA-256 of the previous row's hash and its own content. A superuser can still
-rewrite rows; an external copy of the latest hash (the anchor) is what exposes it.
+each row stores the SHA-256 of the previous row's hash and its own content. An operator keeps a copy of the latest log hash outside the database to detect log rewrites.
 
 % =====================================================================
 \section{Experimental Setup}\label{sec:setup}
 
 \subsection{Data, Baselines and Metrics}
-The data is \emph{Data used for simulation.xlsx} at commit \texttt{5bc457c} of the authors'
-repository (32,924 bytes, SHA-256 \texttt{dc5d2666\ldots 9284bc2})~\cite{liu2025repo}; the workloads
-are synthetic and seeded. Each improvement has its own baseline: the PostgreSQL registry for I4 and
-the misuse cases (T1-02, T5-02); uniform random certifier choice for I3 (T1-04); real-valued CI for I2
-(T1-03); unpacked weights for the packing (T2-03); two ablated builds for I1, B1 (any certifier may
-verify) and B2 (the entity self-reports timeliness and disclosures) (T2-02); and the spreadsheet for I5 (T1-01).
+We use the released \emph{Data used for simulation.xlsx} (commit \texttt{5bc457c})~\cite{liu2025repo}
+for I5 and seeded synthetic workloads elsewhere. Baselines are PostgreSQL (I4), uniform random
+assignment (I3), real-valued CI and unpacked weights (I2), and two ablations (I1).
+B1 allows any certifier to verify. B2 accepts self-reported timeliness and disclosures.
 
 \subsection{Runs and Statistics}
-Deterministic scenarios run once (T1-01, T2-01). Seeded scenarios report every run: T1-03 has
-10,004 inputs (seed 355), T1-04 three seeds (355 to 357) of 1,000 assignments, T5-01 ten calls per
-function and registry size, T6-01 three fresh deployments, T7-01 1,000 seeds (1000 to 1999) and
-T7-02 1,000 projects. We report mean~$\pm$~SD and a 95\% Student-$t$ interval. Week~4 registered
-threshold criteria, not significance tests, so no $p$-values are reported. Hypothesis~6.170
-\cite{maciver2019hypothesis} runs 200 examples per property with seed 355.
+T1-01 and T2-01 run once. T1-03 uses 10,004 inputs (seed 355), T1-04 uses 1,000 assignments
+per seed (355 to 357), T6-01 uses three deployments and T7-02 uses 1,000 projects.
+Hypothesis~6.170.37~\cite{maciver2019hypothesis} runs 200 examples per property (seed 355).
+Week~4 thresholds determine verdicts. We distinguish 95\% Student-$t$ intervals for means
+from empirical percentiles. Gas varies deterministically with inputs and state.
 
 \subsection{Blockchain Environment}
-Contracts are compiled with Vyper 0.4.3 and run through Ape 0.8.55 on Anvil 1.10.1 (chain id 31337,
-Cancun rules, automine)~\cite{vyperdocs}. Gas is \fn{receipt.gasUsed}. Week~4 Table~B3 estimated
-each function from the fee schedule~\cite{wood2024yellow,eip2929}. Anvil timings measure only our
-script and are never reported as blockchain latency. Sepolia was planned for latency (T5-02) and the
-DApp runs (T6-02); both were not run (\cref{sec:threats}).
+We compile with Vyper 0.4.3~\cite{vyperdocs} and run Ape 0.8.55 on Anvil 1.10.1
+(chain 31337, automine). All gas measurements use Cancun \fn{receipt.gasUsed}.
+Week~4 Table~B3 uses the fee schedule~\cite{wood2024yellow,eip2929}.
+We omit local timings and did not run Sepolia latency or DApp tests (\cref{sec:threats}).
 
 \subsection{Hypotheses}
-\Cref{tab:hyp} restates the hypotheses and acceptance criteria registered in Week~4.
+\Cref{tab:hyp} gives the registered criteria. H6 distinguishes a 24~s ceiling
+from the expected 7 to 15~s median in \cref{tab:verdict}.
 
 \begin{table}[t]
 \caption{Hypotheses and acceptance criteria, as registered in the Week~4 test plan.}\label{tab:hyp}
@@ -300,178 +277,181 @@ DApp runs (T6-02); both were not run (\cref{sec:threats}).
 & Hypothesis & Accepted if & Scenarios\\
 \midrule
 H1 & Contracts block misuse that the DB misses & $\ge$ 9/12 blocked, A1 and A2 blocked; DB misses $\ge$ 2 of them & T1-02, T2-02\\
-H2 & Round-robin removes conflicts of interest & 0 conflicts per 1,000; spread $\le$ 2 & T1-04\\
+H2 & Round-robin removes conflicts of interest & 0 declared conflicts per 1,000; spread $\le$ 2 & T1-04\\
 H3 & The NYC scenario reproduces & BAU error $<$ 0.5\% every year; US 2050 gap $>$ 0; $\le$ 5\% draws cross & T1-01, T7-01\\
 H4 & The CI is robust to AHP weight error & any weight $\pm$20\% moves CI $\le$ 100 bps (3 profiles) & T2-01\\
 H5 & Gas is bounded and size-independent & every function within $\pm$25\% of Table B3; lifecycle $\le$ 900k; $N$ effect $<$ 1\%; packing saves $\ge$ 20k & T5-01, T5-03, T2-03\\
 H6 & Sepolia is slower than the DB by a known factor & chain median $\le$ 24 s; DB median $\le$ 20 ms & T5-02\\
-H7 & The integer CI is exact & $|\mathrm{CI}_{int}-\mathrm{CI}_{real}|<1$ bps on 10,000 inputs; 0 violations & T1-03\\
+H7 & Integer CI error stays below 1 bp & $|\mathrm{CI}_{int}-\mathrm{CI}_{real}|<1$ bps on 10,000 inputs; 0 violations & T1-03\\
 \bottomrule
 \end{tabular}\end{adjustbox}
 \end{table}
 
 \subsection{Reproducibility}\label{sec:repro}
-All code, configurations and raw results are in the repository~\cite{repo}, release
-\texttt{\repotag}; every raw row carries the commit that produced it (\texttt{\repocommit}). All
-tables and figures in this paper are regenerated from the raw results with \texttt{make results};
-\texttt{make experiments} reruns every scenario in about 30 minutes. Hardware: Intel Core i5-1240P,
-32 GB RAM; software: Windows 11 Pro, Python 3.12.16, uv 0.13.9, PostgreSQL 16.16 in Docker 29.1.3
-under WSL~2. Deviations from the Week~4 plan are listed in \url{results/DEVIATIONS.md}.
+Tag \texttt{\repotag} (\texttt{b699b60}) archives runs from code \texttt{\repocommit}~\cite{repo}.
+This revision adds NYC and gas calculations in \url{results/final/} outside the tag.
+See \url{results/DEVIATIONS.md} for changes. Runs used an Intel Core i5-1240P, 32~GB RAM, Windows 11 Pro, Python 3.12.16
+and PostgreSQL 16.16 in Docker under WSL~2.
 
 % =====================================================================
 \section{Results}\label{sec:results}
 
 \subsection{Reproduction of the NYC Scenario (T1-01, T7-01)}\label{sec:res-t1}
-\Cref{tab:t101} and \cref{fig:t101} compare our recomputation with the spreadsheet. The BAU goal and
-emissions match in all 45 years (maximum relative error $4.3\times10^{-16}$) at the sheet's rate
-$r=0.0113$ (raw value 0.011297). The sheet computes tokens with $|E_t-G_t|$, so it issues tokens in
-2009, 2020 and 2021 when emissions were below the goal; with $\max(0,\cdot)$ those three years
-differ and the rest match. The US-aligned tab does not reproduce: its 2024--2050 emissions are typed
-constants whose implied yearly reductions range from 1.5\% to 29.7\%, and its 2006--2023 ``actual''
-row is a smoothed path, not the inventory. Recomputed from the observed $E_{2023}=12{,}590{,}000$~t
-at the stated 4.94\% and 4.48\% rates, the US-aligned path never reaches the goal and leaves a 2050 gap of
-290,288~t; the sheet's path crosses the goal in 2048. Over 1,000 draws of the 2023 start value
-($\pm$3\%), the gap has median 291,702~t (95\% range 102,385 to 504,625~t) and 1 draw crosses
-(\cref{tab:t7}).
+The workbook's transport series falls from 16.21 to 12.59~Mt over 2005--2023.
+BAU averages all 18 annual reductions $1-E_t/E_{t-1}$ (1.1297\%, rounded to 1.13\%),
+without regression. The compound annual decline is 1.394\%.
+The course data survey quotes MOCEJ's 22\% transport decline~\cite{mocej2025inventory}
+(about 1.37\% compounded annually, see \url{results/final/nyc/excerpts.txt}).
+Direct endpoints from NYC OpenData \texttt{wq7q-htne} remain unverified~\cite{nyc2026inventory}. The NYC Comptroller's secondary
+series~\cite{nyc2026dashboard} gives 16.20 and 12.58~Mt CO$_2$e
+(annual mean decline 1.1284\%, compound decline 1.395\%).
+Accounting boundaries may differ.
 
-\begin{table}[t]
+BAU goals and emissions match all 45 years to numerical precision (\cref{tab:t101,fig:t101}).
+The spreadsheet's $|E_t-G_t|$ issues tokens below goal in 2009, 2020 and 2021.
+Only these years differ under $\max(0,E_t-G_t)$.
+The released US-aligned series is not reproducible from the described rules.
+It lists 13.4142~Mt in 2023 and crosses in 2048. From the BAU observation of
+12.59~Mt, annual cuts of 4.94\% through 2030 and 4.48\% thereafter leave 290,288~t
+above goal in 2050. Adding 0.30264 percentage points to both rates
+(5.24264\% and 4.78264\%) closes the gap, as does a constant 4.90211\%.
+
+T7-01 multiplies the 2023 value once per seed (1000 to 1999) by
+$1+\epsilon$, $\epsilon\sim\mathcal{N}(0,0.03^2)$, with rates and goals fixed.
+The central empirical 95\% interval for the 2050 gap is 102,385 to 504,625~t.
+Only one path crosses (in 2024) (\cref{tab:t7}).
+
+\begin{table}[htbp]
 \caption{T1-01: recomputation vs.\ the spreadsheet, 2006--2050 (45 years, deterministic).}\label{tab:t101}
 \centering\tabsize
 \fittab{tables/Tab_T1-01_reproduction.tex}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.72\linewidth]{figures/Fig_T1-01_trajectories.pdf}
-\caption{T1-01: recomputed emissions and goal paths (lines) and the spreadsheet values (open
-markers). The recomputed US-aligned path starts from the observed 2023 value and stays above its goal.}\label{fig:t101}
+\caption{T1-01. Recomputed paths (lines) and spreadsheet values (markers every five years).}\label{fig:t101}
 \end{figure}
 
 \subsection{Misuse Cases and Ablation (T1-02, T2-02)}\label{sec:res-sec}
-\Cref{tab:t102} lists the weakest outcome per case over all attempts (40 attempts in total). Both
-systems block the same nine T4 cases and detect the deleted document (T4-10). Neither blocks a
-leaked certifier key (T4-08) or undeclared collusion (T4-09): the inflated verification raised the
-reward from 1,904 to 2,507 credits (+31.7\%), and the manager's \fn{revoke} later burned all 2,507.
-The systems differ on the administrator attacks. A1 (edit a goal without a log row) and A2 (edit the
-goal and rewrite the log) have no contract path: goals are write-once and events cannot be changed.
-The database misses both when the hash chain is checked from genesis; an external anchor catches
-A2 but not A1, and only an extra log-versus-table reconciliation, outside the Week~4 plan, catches A1.
+Both systems block nine T4 cases and detect document deletion (\cref{tab:t102}).
+Neither prevents key misuse or undeclared collusion. Inflated verification raised
+the reward from 1,904 to 2,507 credits, all later revoked.
+Write-once goals prevent A1 and A2 on-chain. The database hash chain misses both.
+Anchoring detects the rewritten log (A2). Detecting an unlogged edit (A1)
+required extra reconciliation outside the registered plan.
 
-\begin{table}[t]
-\caption{T1-02: weakest outcome per case. Contracts on Anvil (14 attempt sets); PostgreSQL 16 (26
-attempts). ``+ anchor'' adds an external copy of the last audit hash and the reconciliation.}\label{tab:t102}
+\begin{table}[htbp]
+\caption{T1-02. Weakest outcomes across 14 Anvil and 26 PostgreSQL attempts.
+The anchor column includes extra reconciliation for A1.}\label{tab:t102}
 \centering\tabsize
 \fittab{tables/Tab_T1-02_misuse.tex}
 \end{table}
 
-The ablation in \cref{tab:t202} isolates I1. Build B1, where any certifier may verify, lets a
-non-assigned certifier verify a project (T4-01 not blocked). Build B2 lets the entity report its own
-timeliness and disclosure count: for a late report with none of the six disclosures, the full
-design computes CI~$=7{,}603$, while B2 accepts the entity's claim and computes 8,943 (+1,340 bps,
-reward 1,634 to 1,922 credits).
+B1 admitted an unassigned certifier (T4-01, \cref{tab:t202}). For a late report
+without disclosures, B2 raised CI from 7,603 to 8,943 (+1,340~bps)
+and the reward from 1,634 to 1,922 credits.
 
-\begin{table}[t]
-\caption{T2-02: misuse cases on the full design and two ablated builds (T4-11 does not apply to B2,
-whose report signature differs).}\label{tab:t202}
+\begin{table}[htbp]
+\caption{T2-02. B2's different report signature excludes T4-11.}\label{tab:t202}
 \centering\tabsize
 \fittab{tables/Tab_T2-02_ablation.tex}
 \end{table}
 
-The functional suite passes all 32 T3 cases and the security suite all T4 tests, including the
-re-entrancy case: the attacker contract's callback tried once to call \fn{approveIssuance} during the
-mint and was stopped by the lock. Three Hypothesis properties and a stateful machine checking
-$\sum$ balances $+$ retired $=$ minted ran 200 examples each with no failure.
+All 32 T3 cases and all T4 tests passed. The lock blocked re-entry during minting.
+Three properties and a state machine checking $\sum$ balances $+$ retired $=$ minted
+passed 200 examples each.
 
 \subsection{Certifier Assignment (T1-04)}
-\Cref{tab:t104} and \cref{fig:t104} compare round-robin with uniform random choice. Random choice
-assigns the affiliated certifier C4 to its own entity in 56, 53 and 44 of 1,000 projects
-(51.0~$\pm$~6.2; 95\% CI 35.5 to 66.5); the contract assigns it 0 times in all three seeds, and
-the three non-affiliated certifiers differ by at most one assignment. The contract produced the same
-assignment sequence as the Python model in all three seeds.
+The affiliation filter guarantees zero declared conflicts (H2) by skipping C4 for entity~1.
+Uniform random choice produced 51.0~$\pm$~6.2 conflicts per 1,000 assignments
+(\cref{tab:t104,fig:t104}). Counts for C1 to C3 differed by at most one.
+All three contract sequences matched Python.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \caption{T1-04: conflicts of interest per 1,000 assignments, 3 seeds (355--357).}\label{tab:t104}
 \centering\tabsize
 \fittab{tables/Tab_T1-04_assignment.tex}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.72\linewidth]{figures/Fig_T1-04_assignment.pdf}
-\caption{T1-04: assignments per certifier (mean $\pm$ SD over 3 seeds). C4 is affiliated with
-entity~1 and receives fewer projects under round-robin because it is skipped for that entity.}\label{fig:t104}
+\caption{T1-04. Assignments by certifier under random choice and filtered rotation.}\label{fig:t104}
 \end{figure}
 
 \subsection{CI Sensitivity and Exactness (T2-01, T1-03)}
-\Cref{fig:t201} shows the largest CI change per factor group on three project profiles (base CI
-4,771, 7,284 and 9,295 bps; 46 settings each). Changing one objective AHP weight by $\pm$20\% (with
-renormalisation) moves the CI by at most 93 bps; subjective weights move it by 0 bps because each
-profile has equal expert scores. $\alpha$ over $[0.3,0.7]$ moves it by up to 118 bps, and flipping
-the binary completeness criterion by 635 bps. All perturbed AHP matrices keep a consistency ratio
-$\le 0.0013$, and the contract returns the Python value in all 138 settings. On 10,004 inputs (T1-03) the contract equals the Python integer reference
-in every case; the error against the real-valued CI has mean 0.500~$\pm$~0.289 bps and maximum
-0.9995 bps, with no CI outside $[0,10^4]$ and no case where $r+b\neq v$.
+Across 60 single-weight changes ($\pm20\%$, renormalised) on three profiles,
+the largest CI shift was 93~bps (H4, \cref{fig:t201}). Subjective reweighting gives
+zero by construction because expert scores are equal within each profile.
+Varying $\alpha$ from 0.3 to 0.7 moved CI by up to 118~bps. Flipping completeness
+moved it by 635~bps. Contract and Python agreed on all 138 settings.
 
-\begin{figure}[t]
+Floor division bounds H7 error below 1~bp by construction. On 10,004 inputs the
+measured error was $0.500\pm0.289$~bps (maximum 0.9995), consistent with a uniform
+remainder on $[0,1)$. All integer results matched Python, stayed in $[0,10^4]$
+and satisfied $r+b=v$.
+
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.72\linewidth]{figures/Fig_T2-01_sensitivity.pdf}
-\caption{T2-01: largest $|\Delta\mathrm{CI}|$ per factor and profile. The dashed line is the H4
-bound for AHP weights; the completeness flip (635 bps) is omitted for scale.}\label{fig:t201}
+\caption{T2-01. Maximum absolute CI shifts. The H4 limit applies only to weights.
+The 635~bps completeness flip lies off scale.}\label{fig:t201}
 \end{figure}
 \subsection{Gas Cost (T5-01, T5-03, T2-03)}\label{sec:res-chain}
-\Cref{tab:t501} and \cref{fig:t501} compare measured gas with the Week~4 estimates over 10 calls at
-each of four registry sizes ($n=40$ per row). The mean gas of every function at $N=10$ and $N=1{,}000$
-differs by at most 0.03\%, so the cost does not grow with the number of stored projects. Thirteen of 16
-rows fall within $\pm$25\% of the estimate; the other three are 41\% to 44\% higher. The largest
-misses have concrete causes. \fn{approveIssuance} also writes the reward, the per-project minted
-total and the serial counter, which Table~B3 did not count. \fn{retire} on a new year creates two
-slots (the per-year and per-project retired totals). \fn{addCertifier} checks for duplicates by
-reading the whole certifier array, so its cost grows with the number of certifiers (SD 6.3k as the
-list grows from 4 to 14); this is the only size effect we found. No function exceeds twice its estimate, the T5-01 failure threshold.
+Splitting transfers and retirements by state gives 16 comparisons for 14 functions
+(\cref{tab:t501,fig:t501}). Mean gas changed by at most 0.03\% between $N=10$ and
+$N=1{,}000$ stored projects. Three means exceeded estimates by 41\% to 44\%.
+\fn{addCertifier} scans a growing certifier list. \fn{approveIssuance} also writes
+reward, project issuance and serial counter. A new-year \fn{retire} creates
+yearly and project totals. The other 13 means fell within $\pm25\%$.
 
-\begin{table}[t]
-\caption{T5-01: gas per function, mean $\pm$ SD over 10 calls $\times$ 4 registry sizes
-($N=1,10,100,1000$). ``warm'' repeats a transfer or retirement on an existing balance or year.}\label{tab:t501}
+\begin{table}[htbp]
+\caption{T5-01. Cancun gas by function and state ($n=40$ per row, ten calls at each
+$N=1,10,100,1000$). Overwrites reuse a balance or entity-year.}\label{tab:t501}
 \centering\tabsize
 \fittab{tables/Tab_T5-01_gas.tex}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/Fig_T5-01_gas.pdf}
-\caption{T5-01: Week~4 estimate (hatched, whisker $+$25\%) vs.\ measured gas (mean $\pm$ SD, $n=40$).}\label{fig:t501}
+\caption{T5-01. Estimated and measured Cancun gas (16 comparisons, 14 functions,
+mean $\pm$ SD over 40 calls each).}\label{fig:t501}
 \end{figure}
 
-A full lifecycle (register, assign, validate, report, verify, approve, retire) costs the amounts in
-\cref{tab:t503}, about 12\% above the 811k estimate and 0.6\% above the 900k bound of H5. The
-revoked-role checks in \fn{assignCertifier}, \fn{validate} and \fn{verifyProject} add 2,245 to 2,283 gas each.
-Packing the twelve weights into one slot saves 22,782 gas per issuance (212,834~$\pm$~6,652 vs.\
-235,616~$\pm$~6,652, 10 issuances each, T2-03), close to the expected 23k.
+T5-03 sums registration, assignment, validation, reporting, verification, approval
+and retirement for the same ten projects at each $N$ (\cref{tab:t503}).
+All four means exceed H5's 900k limit. Packing saves 22,782 gas per issuance
+(212,834 vs.\ 235,616, ten calls each, T2-03).
 
-\begin{table}[t]
-\caption{T5-03: gas per project lifecycle (10 lifecycles per registry size) and cost at three gas prices.}\label{tab:t503}
+For 10 December 2026 UTC we use Coinbase's ETH close (USD~1,448.06)
+and execution fees per gas in Ethereum block 26,599,655 at 11:59:59 UTC
+(0.494122~gwei). This single-block price comes from Blockscout (execution fees divided by gas used).
+At $N=1$, the ten lifecycles total 9,051,768 gas (mean 905,177).
+Pricing that total gives USD~6.48 for their 28,614 verified tCO$_2$e
+(reward plus buffer), or USD~0.000226 per verified tonne.
+
+\begin{table}[htbp]
+\caption{T5-03. Cancun gas ranges and counts per branch at each $N$.
+Met means verified tonnes reached the expected amount. Every lifecycle retires
+in a new entity-year. The last row measures a separate repeat retirement only.}\label{tab:t503}
 \centering\tabsize
 \fittab{tables/Tab_T5-03_lifecycle.tex}
 \end{table}
 \subsection{Latency (T5-02)}
-The PostgreSQL baseline commits in a median of 4.35 ms (p95 9.17 ms, mean 4.94~$\pm$~2.45 ms,
-$n=1{,}000$ over four functions with 250 commits each) with \fn{synchronous\_commit} and
-\fn{fsync} on, well inside the 20 ms bound. Two earlier full runs on the same laptop gave medians of
-1.76 and 2.88 ms, so the median varies by a factor of 2.5 between runs. The Sepolia side was not run, so no chain latency
-and no chain-to-DB ratio is reported.
+With \fn{synchronous\_commit} and \fn{fsync} enabled, 1,000 PostgreSQL commits
+(250 per function) took a median 4.35~ms (p95 9.17~ms), below 20~ms.
+Without Sepolia timings the latency ratio remains unknown.
 \subsection{End-to-End and Robustness (T6-01, T7)}\label{sec:res-e2e}
-Three fresh scripted runs on Anvil each rebuilt the parameters, deployed the contracts and processed
-the $N=10$ workload. All nine checks passed in every run (27/27): 10 \fn{ProjectRegistered}, 9
-\fn{CreditsIssued} (one project rejected at validation), 1 \fn{Revoked}, at least 4
-\fn{Retired} and 2 \fn{Certified} events, minted credits equal to the sum of verified tonnes in
-both the event log and contract state, and every stored document hash equal to the hash of its file.
-\Cref{tab:t7} adds the robustness results. A different BAU estimation window changes the rate from
-0.0095 to 0.0143 and the BAU 2050 gap from 5.29 to 6.49 Mt; the gap stays positive in all three. In
-T7-02, an entity that discloses all six items without other changes gains 51.7~$\pm$~65.4 bps,
-while a certifier who verifies the full baseline with maximum scores gains 2,198~$\pm$~666 bps
-(reward +56.2\%), which is why T4-08 and T4-09 matter.
+Three fresh Anvil deployments passed all 27 checks at $N=10$, including event counts,
+minted totals against verified tonnes in logs and state, and document hashes.
+All three BAU windows leave a positive 2050 gap (\cref{tab:t7}).
+In T7-02 the Python model lets entities change only the six disclosure bits
+(mean gain 51.7~bps). Certifiers can verify the full baseline and maximise scores
+(mean gain 2,197.6~bps). These unequal choices limit comparisons between roles.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \caption{T7: robustness of the scenario (T7-01) and the effect of gaming (T7-02).}\label{tab:t7}
 \centering\tabsize
 \fittab{tables/Tab_T7_robustness.tex}
@@ -481,82 +461,90 @@ while a certifier who verifies the full baseline with maximum scores gains 2,198
 \section{Discussion}\label{sec:discussion}
 
 \subsection{Hypotheses: Expected vs.\ Observed}
-\Cref{tab:verdict} gives the verdicts under the Week~4 criteria. Five hypotheses are supported, H5
-is rejected and H6 is inconclusive.
+\Cref{tab:verdict} separates the registered expectations from observations.
+The H2 random mean of 51.0 is close to $1{,}000(1/5)(1/4)=50$.
+The filter alone guarantees zero declared conflicts. Random assignment with
+the same filter remains untested. Equal expert scores (H4) and truncation
+(H7) also constrain the tests by construction.
 
-\begin{table}[t]
+\begin{table}[htbp]
 \caption{Hypothesis outcomes. Expected values are from the Week~4 test plan.}\label{tab:verdict}
 \centering\tabsize
 \fittab{tables/Tab_hypotheses.tex}
 \end{table}
 
-\subsection{Is the Result Good?}
-\emph{Against the baseline.} The contracts and the database block the same ten T4 cases, so the
-benefit of the chain in RQ1 is narrow: it removes the administrator as a single point of trust (A1,
-A2). The database matches that only with an external anchor that someone must keep, plus a
-reconciliation that our plan had not foreseen. Round-robin removes all conflicts of interest compared
-with about 51 per 1,000 for random choice, and the cost of fairness is that the affiliated
-certifier receives about 20\% fewer projects.
+\subsection{Error Analysis and Trade-offs}
+A1 bypasses the log, so checking its hash cannot reveal the edit. A2 rewrites the
+log too, so detection depends on an independent copy of the old hash. The
+contract prevents both changes by freezing goals. A valid signature still passes
+with a stolen key (T4-08) or a colluding certifier (T4-09).
 
-\emph{Against the original paper.} We reproduce the BAU scenario of~\cite{liu2026catchain} to
-machine precision but not its US-aligned result: the 2048 crossing comes from typed cells, and the
-recomputed path misses the 2050 goal by 290,288~t in 999 of 1,000 draws. Nine anomalies in the
-spreadsheet are documented in the repository. The original study reports no gas or misuse
-measurements, so RQ1 and RQ3 have no published value to compare with.
+The released spreadsheet uses typed US projections. We document nine anomalies
+in \url{apps/analysis/data_issues.md}. Liu et al.~\cite{liu2026catchain} report
+no comparative gas or misuse measurements. Our gas estimates omitted bookkeeping
+writes and a list scan (\cref{sec:res-chain}).
 
-\emph{Against Week~4.} H1, H2, H3, H4 and H7 match the expected values: 93 bps for the largest
-weight effect (expected 13 to 93), 118 bps for $\alpha$ and 635 bps for completeness; conflicts 0
-against an expected 0 and random 51 against an expected 50; CI error 0.9995 bps against the pilot's
-0.995. The gas estimates were the weakest part of the plan. They counted the slots of our own
-structs but missed the bookkeeping slots of issuance and retirement and the duplicate check of
-\fn{addCertifier}, which explains the 3 rows above $+25\%$.
+\subsection{Who Sets the Reference Point?}\label{sec:refpoint}
+Maintaining statistics costs gas but removes B2's self-report advantage.
+The entity still chooses the inputs in \cref{tab:refpoint}. Flipping completeness
+alone moves CI by 635~bps, about twelve times the mean disclosure gain.
+T7-02 therefore cannot rank the two roles. We have neither measured the maximum
+attainable CI nor implemented the proposed fixes.
 
-\emph{Trade-offs.} The attested CI costs gas: \fn{verifyProject} reads the entity statistics and
-\fn{submitMonitoringReport} updates them, so the I1 checks are paid in every lifecycle. In return, B2 shows that
-self-reported criteria are worth up to 1,340 bps to a dishonest entity. At 10 gwei a lifecycle
-costs about 0.009 ETH, small next to the value of a credit batch, but the remaining risk is the
-certifier: T7-02 shows a corrupt certifier gains 42 times more CI than a gaming entity.
-
-\subsection{Error Analysis}
-Three cases explain the misses. (1) T4-08 and T4-09 succeed because the contract cannot tell an
-honest verification from a dishonest one signed by the right key; detection depends on later audit
-and \fn{revoke}, which burned the full inflated reward in our runs; revoking the key's role then stops it
-from verifying again and moves its open projects to another certifier. (2) A1 escapes the database
-anchor because the attack never touches the log; only comparing table state with the replayed log
-reveals it. (3) \fn{submitMonitoringReport} varies across calls, because the first
-report of an entity creates its statistics slots and later ones overwrite them (SD 17.0k).
+\begin{table}[htbp]
+\caption{Reference point of each criterion derived in I1, who sets it, the gaming path and a
+proposed fix.}\label{tab:refpoint}
+\centering\tabsize
+\begin{adjustbox}{max width=\linewidth}\begin{tabular}{@{}llll>{\raggedright\arraybackslash}p{3.5cm}@{}}
+\toprule
+Criterion & Reference point & Set by the entity & Gaming path & Proposed fix\\
+\midrule
+Timeliness & due date & at registration & distant date & reporting schedule fixed by the protocol (e.g.\ yearly)\\
+Fulfilment & expected reduction & at registration & low, then exceed & certifier approves it at \fn{validate}; proportional score\\
+Completeness & annual goal & before registration & loose goal & goal no looser than an external city pathway; continuous score\\
+Transparency & six-bit disclosure mask & in each report & set all bits & count a bit only with a document hash the certifier accepts\\
+\bottomrule
+\end{tabular}\end{adjustbox}
+\end{table}
 
 % =====================================================================
 \section{Threats to Validity}\label{sec:threats}
 \emph{Internal.} The same team wrote the contracts, the baseline and the tests, so a shared
-misunderstanding would pass both. We reduce this with 32 functional tests per Table B6, a Python
-reference that the contract matches on 10,004 inputs, and revert messages aligned between the two
-systems. Gas is measured on Anvil with Cancun rules; mainnet gas would be the same for these
-opcodes, but the ETH cost depends on the gas price.
+misunderstanding would pass both; a Python reference that the contract matches on 10,004 inputs
+reduces this. All gas uses Cancun rules on Anvil. Glamsterdam, live on Sepolia since 6 October
+2026~\cite{ef2026glamsterdamtestnet,ethereum2026glamsterdam}, reprices state creation (EIP-8037~\cite{eip8037}) and state
+access (EIP-8038~\cite{eip8038}); the three functions above $+25\%$ (\cref{sec:res-chain}) create
+or read extra slots and are likely sensitive to these changes. We measured nothing under these rules and do not claim our figures equal mainnet gas.
 
 \emph{External.} One city, one sector and synthetic workloads with five entities and four
-certifiers. Sepolia latency (T5-02) and the DApp runs (T6-02) were not run because no funded key was
-available and the DApp is deferred, so H6 is inconclusive and nothing is claimed about confirmation
-time. Static analysis (Slither, Mythril) was not run.
+certifiers. Sepolia latency (T5-02), the DApp runs (T6-02) and static analysis (Slither, Mythril)
+were not run.
 
-\emph{Construct.} The misuse cases test the attacks we listed; ``blocked'' means a revert with an
-unchanged state, not that no other path exists. The CI measures documented behaviour, not real
-emissions; a certifier who lies about verified tonnes defeats it (T4-08, T7-02).
+\emph{Construct.} The misuse cases test the attacks we listed; ``blocked'' means the operation was
+rejected and the state unchanged, not that no other path exists. The administrator attacks are
+asymmetric. A1 and A2 target goals, which the contract freezes; a sham certifier (granted the role,
+then \fn{addCertifier}), a removed affiliation (\fn{setAffiliation}) and revoking an honest
+certifier just before verification were not run as administrator attacks in T1-02, and their events
+would allow detection, not blocking. The strongest database baseline, a state hash anchored on a
+public chain every $k$ minutes, is unmeasured. Round-robin is predictable; with $K$ eligible
+certifiers, a public pointer and a fixed order of other assignments, an entity can wait at most
+$K-1$ assignments for the one it wants, which eases undeclared collusion (T4-09). \fn{revoke} burns only credits left in the
+entity's wallet or the buffer; T4-09 recovered all 2,507 because none had moved. Transferred or retired credits cannot be clawed back.
+The CI measures documented behaviour, not real emissions.
 
-\emph{Conclusion.} Three seeds for T1-04 give a wide interval for the random baseline (35.5 to
-66.5), but the round-robin result is 0 in every seed by construction. Verdicts follow the
-registered thresholds; H5 is rejected on a criterion that we set and that turned out optimistic.
+\emph{Conclusion.} Three seeds give a wide interval for the T1-04 random baseline (35.5 to 66.5).
+H5 is rejected on a criterion that we set and that turned out optimistic.
 
 % =====================================================================
 \section{Conclusion and Future Work}\label{sec:conclusion}
-RQ1: the contracts block or detect 10 of 12 misuse cases, like the database, and also stop both
-administrator attacks, which the database misses without an external anchor; attested inputs are
-worth 1,340 bps against a self-reporting entity. RQ2: the BAU scenario reproduces exactly, the
-recomputed US-aligned path misses its 2050 goal by 290,288~t, and no single AHP weight moves the CI
-by more than 93 bps. RQ3: a project lifecycle costs about 905k gas, independent of registry size,
-with three functions above our estimates. The main limitation is the trusted certifier. Next, we will
-run the Sepolia latency and DApp scenarios, run static analysis, and test a two-certifier quorum
-for verification.
+For RQ1, both registries handle 10 of 12 cases, but only the contracts prevent
+both goal edits. For RQ2, BAU goals and emissions reproduce across 45 years.
+An extra 0.303 percentage points of annual reduction closes the US-aligned
+gap. Single AHP weight changes of $\pm20\%$ move CI by at most 93~bps.
+For RQ3, mean Cancun gas stays near 905k across sizes. The conclusions depend
+on one city and synthetic projects. Next we will contact the CATchain-R authors,
+test protocol-set targets, public state anchoring and Glamsterdam gas, and
+study joint parameter effects~\cite{morris1991,saltelli2010}.
 
 % =====================================================================
 \begin{credits}
@@ -571,11 +559,9 @@ baseline, T3 and T4 tests, T1-02, T1-03, T2-02, T2-03 and T6, and the report (Se
 (Sect.~3.2 to 3.4, 4.3, 5.5 and 5.6). Nguyen Ngoc Hai Dang: analysis pipeline (Steps 1 to 3), T1-01,
 T2-01, T1-04 and T7 (Sect.~5.1, 5.3, 5.4 and 5.7). All authors reviewed the results and the paper.
 
-\subsubsection{Use of AI Tools.} Claude Code (Anthropic) was used to write and refactor code for
-the contracts, the baseline, the experiment runners and the table and figure scripts, to run the
-experiments, and to draft this paper. Every number in the paper comes from the tables and summaries
-that \texttt{make results} generates from the raw results; the test suites and the reference DOIs were
-checked before submission, and the authors are responsible for the final text.
+\subsubsection{Use of AI Tools.} The team used Claude Code (Anthropic) for implementation,
+experiments and drafting, and Codex (OpenAI) for revision, calculations and
+checks. The authors take responsibility for the text and results.
 
 \subsubsection{\discintname} The authors have no competing interests to declare.
 \end{credits}
