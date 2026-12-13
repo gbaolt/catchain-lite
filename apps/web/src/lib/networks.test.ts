@@ -22,7 +22,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe("READ_NETWORKS availability", () => {
+// Each case re-imports viem and the chain layer after resetModules, which can pass 5s under load.
+describe("READ_NETWORKS availability", { timeout: 30_000 }, () => {
   it("is configured only with both an RPC URL and a deployment", async () => {
     const { DEFAULT_NETWORK, READ_NETWORKS } = await loadNetworks(
       { anvil: "http://a", sepolia: "http://s" },
