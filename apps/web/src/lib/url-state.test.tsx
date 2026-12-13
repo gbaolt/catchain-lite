@@ -98,4 +98,13 @@ describe("useReadNetwork", () => {
     expect(params?.get("state")).toBe("ISSUED")
     expect(result.current.network.slug).toBe("sepolia")
   })
+
+  it("drops a pending row hash from the old network", async () => {
+    window.history.replaceState(null, "", "/#project-12")
+    const { result } = renderHook(() => useReadNetwork(), {
+      wrapper: ({ children }) => <NuqsTestingAdapter searchParams="?network=anvil">{children}</NuqsTestingAdapter>,
+    })
+    await act(() => result.current.setNetwork("sepolia"))
+    expect(window.location.hash).toBe("")
+  })
 })

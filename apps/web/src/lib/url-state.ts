@@ -78,6 +78,12 @@ export function useReadNetwork() {
   const [{ network: slug }, setQuery] = useQueryStates(networkParsers)
   return {
     network: networkBySlug(slug),
-    setNetwork: (next: NetworkSlug) => setQuery({ network: next, page: null }),
+    setNetwork: (next: NetworkSlug) => {
+      // A pending "Back to registry" row hash names a project on the old network.
+      if (/^#(project|issuance)-\d+$/.test(window.location.hash)) {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search)
+      }
+      return setQuery({ network: next, page: null })
+    },
   }
 }
