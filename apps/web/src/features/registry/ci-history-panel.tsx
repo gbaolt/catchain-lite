@@ -12,7 +12,7 @@ import type { Snapshot } from "@/lib/chain"
 import { formatQuantity } from "@/lib/format"
 
 import { CiHistoryChart } from "./ci-history-chart"
-import { clearHash, hashTarget, useHashTarget } from "./hash-target"
+import { clearHash, hashTarget, useHashTarget } from "@/lib/row-hash"
 import { useProjectHref } from "./project-href"
 import { awaitingIssuance, issuanceHistory } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"

@@ -12,8 +12,8 @@ const serializeDashboard = createSerializer({
 
 /**
  * Project page URL that keeps the reader's tab, network and filters. Given the project's row in the
- * registry list, it also starts the registry from that row, so "Back to registry" opens the page
- * that holds it at any width.
+ * registry list, it also carries that row, so "Back to registry" opens the page that holds it at
+ * any width.
  */
 export function useProjectHref(): (id: bigint, row?: number) => string {
   const [query] = useDashboardQuery()

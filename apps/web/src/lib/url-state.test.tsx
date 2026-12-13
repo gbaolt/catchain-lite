@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from "@testing-library/react"
 import { NuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 
 import { dashboardParsers, useDashboardQuery, useReadNetwork } from "@/lib/url-state"
 
@@ -82,6 +82,10 @@ describe("useDashboardQuery", () => {
 })
 
 describe("useReadNetwork", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/")
+  })
+
   it("starts the registry from its first row when the network changes", async () => {
     const updates: UrlUpdateEvent[] = []
     const { result } = renderHook(() => useReadNetwork(), {

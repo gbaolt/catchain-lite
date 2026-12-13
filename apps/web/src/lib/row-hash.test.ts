@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest"
 
-import { rememberProjectRow } from "./hash-target"
+import { rememberProjectRow } from "./row-hash"
 
 afterEach(() => {
   window.history.replaceState(null, "", "/")
@@ -24,3 +24,4 @@ describe("rememberProjectRow", () => {
     expect(window.location.hash).toBe("#project-1")
   })
 })
+

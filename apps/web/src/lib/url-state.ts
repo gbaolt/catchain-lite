@@ -1,5 +1,6 @@
 import { createParser, parseAsStringLiteral, useQueryStates } from "nuqs"
 
+import { dropRowHashBeforeUpdate } from "@/lib/row-hash"
 import { DEFAULT_NETWORK, NETWORK_SLUGS, networkBySlug, type NetworkSlug } from "@/lib/networks"
 import { PROJECT_STATES } from "@/lib/chain"
 
@@ -40,8 +41,9 @@ const projectQueryParser = createParser({
   serialize: (value: string) => value,
 })
 
-// The registry row a page starts from, counted from 1. Pages are 5 rows wide on desktop and 3 on
-// phones, so the URL holds a row rather than a page number: it names the same rows at any width.
+// A registry row, counted from 1: the page shown is the one that holds it. Pages are 5 rows wide on
+// desktop and 3 on phones, so the URL holds a row rather than a page number, which would name other
+// rows at another width.
 // Rows past the end are clamped where the rows are known.
 const rowParser = createParser({
   parse: (value) => (/^[1-9]\d{0,8}$/.test(value) ? Number(value) : null),
@@ -81,11 +83,8 @@ export function useReadNetwork() {
   return {
     network: networkBySlug(slug),
     setNetwork: (next: NetworkSlug) => {
-      // A pending "Back to registry" row hash names a project on the old network.
-      if (/^#(project|issuance)-\d+$/.test(window.location.hash)) {
-        // A null state lets the App Router take the new URL as its own (see clearHash in the registry).
-        window.history.replaceState(null, "", window.location.pathname + window.location.search)
-      }
+      // A pending row hash names a project on the old network.
+      dropRowHashBeforeUpdate()
       return setQuery({ network: next, from: null })
     },
   }

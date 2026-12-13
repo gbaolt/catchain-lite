@@ -15,9 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PROJECT_STATES, type ProjectRecord, type ProjectState, type Snapshot } from "@/lib/chain"
 import { formatQuantity } from "@/lib/format"
+import { clearHash, hashTarget, rememberProjectRow, useHashTarget } from "@/lib/row-hash"
 import { SORT_KEYS, useDashboardQuery, type SortKey } from "@/lib/url-state"
 
-import { clearHash, hashTarget, rememberProjectRow, useHashTarget } from "./hash-target"
 import { useProjectHref } from "./project-href"
 import { filterProjects } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"
@@ -172,7 +172,6 @@ function currentPageSize() {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return DESKTOP_PAGE_SIZE
   return window.matchMedia(DESKTOP_QUERY).matches ? DESKTOP_PAGE_SIZE : MOBILE_PAGE_SIZE
 }
-
 
 function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
   const [{ from }, setQuery] = useDashboardQuery()
