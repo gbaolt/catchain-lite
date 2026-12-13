@@ -34,7 +34,7 @@ The run was on 2026-12-14 and stacks on `dashboard/registry-history` at `f7cef24
 | Start block (head before deploy) | 0 |
 | Deploy block (`deployBlock`) | 1 |
 | End block | 105 |
-| End block hash, this run | `0x21caed0ee64861ffc12d69b67cda3fb40800f247924678b4f43322eed549a52e` |
+| End block hash, this run | `0x2f3b85809cb5046fd2f2d007a30810ceaf06c6c8195772d8843af756002d451b` |
 
 The dashboard reads the same range. The heading shows "Reconciliation · Block 105".
 
@@ -126,24 +126,25 @@ The loaded run uploads bytes that differ from the registered PDD and measures th
 
 ## Interrupted cleanup
 
-`node e2e/anvil/interrupt-check.mjs` starts the real runner with an IPC channel and interrupts it at two stages:
-- during seeding, after Anvil answers and before the deployment file exists
-- under Playwright, once the next server on 3217 is serving the seeded build
+`node e2e/anvil/interrupt-check.mjs` starts the real runner with an IPC channel. It interrupts the run at two stages, each one confirmed by the runner's own IPC report of which step is running:
+- during seeding, while the seed process is alive and before it writes the deployment file
+- under Playwright, once the next server on 3217 serves the seeded build, with the generated files and `31337.json` in place
 
 Before interrupting, it records the runner's process tree and the processes listening on 8545 and 3217, then sends the catchable `interrupt` message. It requires the following:
+- the interrupt hit the intended stage
 - the runner exits with 130
 - the generated files are byte-identical to before the run
 - `31337.json` is gone
 - every recorded process has exited
 - both ports are free
 
-The summary is written to `.artifacts/interrupt-check.json`.
+If the checker itself fails, it still interrupts the runner and waits for it. Once cleanup begins, the runner starts no further step, so nothing can rewrite a restored file. The summary is written to `.artifacts/interrupt-check.json`.
 
-| Stage | Processes recorded | Generated files changed before interrupt | Cleanup | Result |
+| Stage | Processes recorded | Files in place at the interrupt | Cleanup | Result |
 | --- | --- | --- | --- | --- |
-| Seeding | runner and 4 descendants, Anvil included | no | 2.6 s | pass |
-| Playwright | runner and 11 descendants, Anvil and next server included | yes, restored | 1.9 s | pass |
-| Seeding, 3 more runs | runner and 4 descendants each | no | 1.7 to 1.8 s | pass |
+| Seeding | runner and 4 descendants: Anvil, the seed step and its children | no | 2.0 s | pass |
+| Playwright | runner and 13 descendants, Anvil and next server included | yes, then restored | 3.0 s | pass |
+| Seeding, 2 more runs | runner and 4 descendants each | no | 1.9 s | pass |
 
 The first version waited only for each direct child to exit. One seeding interrupt in six then left a grandchild alive after the runner exited. The runner now reads each tree before killing it and polls until every member has exited, and it names any survivor after 15 s. No run has failed since that change.
 
@@ -164,5 +165,5 @@ The first version waited only for each direct child to exit. One seeding interru
 | `pnpm --filter web build` | pass |
 | `playwright test --workers=2 --retries=0` (default) | 18 pass, 24 skipped (loaded only) |
 | `node e2e/anvil/run-loaded.mjs` | 38 pass, 4 skipped (no-deployment only) |
-| `node e2e/anvil/interrupt-check.mjs` | both stages pass; 3 more seeding interrupts pass |
+| `node e2e/anvil/interrupt-check.mjs` | both stages pass; 2 more seeding interrupts pass |
 | `git status` after the loaded run | only this PR's files; generated files restored |

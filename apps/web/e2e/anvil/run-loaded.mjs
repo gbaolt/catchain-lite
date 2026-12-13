@@ -85,11 +85,15 @@ function signalGroup(pid, signal) {
 }
 
 let active = null // the step running now
+let stopping = false // set once cleanup starts; no step may start after it
 
-async function run(command, args, options = {}) {
+/** Runs one step. `stage` names it to an IPC parent, with the step's pid, once it is running. */
+async function run(stage, command, args, options = {}) {
+  if (stopping) throw new Error(`not starting ${stage}: cleanup has begun`)
   console.log(`\n$ ${command} ${args.join(" ")}`)
   const child = start(command, args, options)
   active = child
+  process.send?.({ stage, pid: child.pid })
   const failed = new Promise((_, fail) => child.once("error", fail))
   const { code, signal } = await Promise.race([child.done, failed])
   active = null
@@ -130,6 +134,7 @@ async function main() {
   // file after it is restored.
   const restore = () =>
     (cleanup ??= (async () => {
+      stopping = true
       const steps = [
         ["stop the running step", () => active && stop(active)],
         ["stop Anvil", () => stop(anvil)],
@@ -166,9 +171,9 @@ async function main() {
   try {
     await waitForRpc()
     rmSync(EVIDENCE, { force: true })
-    await run("uv", ["run", "--package", "catchain-chain", "python", "apps/web/e2e/anvil/seed_lifecycle.py", "--rpc", RPC, "--deployment", DEPLOYMENT, "--evidence", EVIDENCE], { cwd: ROOT })
-    await run("uv", ["run", "--package", "catchain-chain", "python", "packages/contracts/sync_abi.py"], { cwd: ROOT })
-    await run("pnpm", ["exec", "playwright", "test", "--workers=2", "--retries=0", ...process.argv.slice(2)], {
+    await run("seed", "uv", ["run", "--package", "catchain-chain", "python", "apps/web/e2e/anvil/seed_lifecycle.py", "--rpc", RPC, "--deployment", DEPLOYMENT, "--evidence", EVIDENCE], { cwd: ROOT })
+    await run("sync-abi", "uv", ["run", "--package", "catchain-chain", "python", "packages/contracts/sync_abi.py"], { cwd: ROOT })
+    await run("playwright", "pnpm", ["exec", "playwright", "test", "--workers=2", "--retries=0", ...process.argv.slice(2)], {
       cwd: WEB,
       env: { ...process.env, CATCHAIN_EVIDENCE: EVIDENCE },
     })
