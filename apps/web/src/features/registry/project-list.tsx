@@ -227,7 +227,7 @@ function shownRow(id: bigint | string) {
 /**
  * Resizing keeps the row in the URL on the page, since the page is worked out from it, but the layout
  * still reflows: cards replace table rows below the breakpoint, and narrower cards grow taller. A row
- * the reader could see can then move below the fold, so after each resize bring it back. A row the
+ * the reader could see can then move below the fold, so after each change of width bring it back. A row the
  * reader had scrolled away from is left alone.
  */
 function useKeepRowOnScreen(anchorId: bigint | undefined) {
@@ -240,11 +240,16 @@ function useKeepRowOnScreen(anchorId: bigint | undefined) {
   useEffect(() => {
     let resizing = false
     let frame = 0
+    let width = window.innerWidth
     // A resize reflows the page, and the scroll position the browser adjusts for it is not the reader's.
     const onScroll = () => {
       if (!resizing) wasOnScreen.current = rowOnScreen(anchor.current)
     }
     const onResize = () => {
+      // Only a new width reflows the rows. Height-only resizes come from mobile browser bars and
+      // on-screen keyboards, often while the reader scrolls or types; leave those alone.
+      if (window.innerWidth === width) return
+      width = window.innerWidth
       resizing = true
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {

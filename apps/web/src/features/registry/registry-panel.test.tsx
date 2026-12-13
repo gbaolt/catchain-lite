@@ -435,6 +435,8 @@ describe("RegistryPanel pagination", () => {
       scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
       HTMLElement.prototype.scrollIntoView = scrollIntoView
       top = 100
+      width = 1440
+      vi.stubGlobal("innerWidth", width)
       // Table rows lay out at desktop width and cards at phone width; both sit at `top`.
       vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
         const desktop = window.matchMedia("(min-width: 48rem)").matches
@@ -448,8 +450,12 @@ describe("RegistryPanel pagination", () => {
       Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
     })
 
+    let width = 1440
+
     async function resizeTo(viewport: ReturnType<typeof mockViewport>, desktop: boolean, rowTop: number) {
       top = rowTop
+      width -= 100
+      vi.stubGlobal("innerWidth", width)
       await viewport.resize(desktop)
       await act(async () => {
         window.dispatchEvent(new Event("resize"))
@@ -472,6 +478,18 @@ describe("RegistryPanel pagination", () => {
       await act(async () => window.dispatchEvent(new Event("scroll")))
       await resizeTo(viewport, false, window.innerHeight + 40)
       await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+    })
+
+    it("leaves a height-only resize alone, as mobile browser bars and keyboards cause", async () => {
+      mockViewport(false)
+      renderPanel("?network=anvil&from=11")
+      top = window.innerHeight + 10 // the reader scrolled up and the browser bar came back
+      await act(async () => {
+        window.dispatchEvent(new Event("resize"))
+        window.dispatchEvent(new Event("scroll"))
+      })
+      await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+      expect(scrollIntoView).not.toHaveBeenCalled()
     })
 
     it("leaves a row the reader had scrolled away from", async () => {
