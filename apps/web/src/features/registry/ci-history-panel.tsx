@@ -12,7 +12,7 @@ import type { Snapshot } from "@/lib/chain"
 import { formatQuantity } from "@/lib/format"
 
 import { CiHistoryChart } from "./ci-history-chart"
-import { clearHash, hashTarget } from "./hash-target"
+import { clearHash, hashTarget, useHashTarget } from "./hash-target"
 import { useProjectHref } from "./project-href"
 import { awaitingIssuance, issuanceHistory } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"
@@ -131,14 +131,16 @@ function CiHistory({ snapshot }: { snapshot: Snapshot }) {
  * the snapshot loads, after Next has looked for the hash, so scroll to the row once it is laid out.
  */
 function useScrollToIssuanceHash() {
+  const id = useHashTarget("issuance")
   useEffect(() => {
-    const id = hashTarget("issuance")
     if (id === null) return
     // Cleared inside the frame: Strict Mode cancels the first frame and runs the effect again.
     const frame = requestAnimationFrame(() => {
+      // Back may have replaced the hash before this frame; that run handles its own row.
+      if (hashTarget("issuance") !== id) return
       document.getElementById(`issuance-${id}`)?.scrollIntoView({ block: "center" })
       clearHash()
     })
     return () => cancelAnimationFrame(frame)
-  }, [])
+  }, [id])
 }

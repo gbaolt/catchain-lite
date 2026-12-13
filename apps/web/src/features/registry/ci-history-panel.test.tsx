@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react"
-import { screen, within } from "@testing-library/react"
+import { act, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithProviders } from "@/test/render"
@@ -220,6 +220,28 @@ describe("CiHistoryPanel return from a project", () => {
       expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById("issuance-3"))
       expect(window.location.hash).toBe("")
     } finally {
+      window.history.replaceState(null, "", "/")
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    }
+  })
+
+  it("follows a hash replaced before the scroll to the row it now names", async () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] })
+    const scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    window.location.hash = "#issuance-3"
+    try {
+      renderPanel()
+      await act(async () => {
+        window.location.hash = "#issuance-5"
+        window.dispatchEvent(new HashChangeEvent("hashchange"))
+      })
+      await act(async () => vi.advanceTimersToNextFrame())
+      expect(scrollIntoView).toHaveBeenCalledOnce()
+      expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById("issuance-5"))
+      expect(window.location.hash).toBe("")
+    } finally {
+      vi.useRealTimers()
       window.history.replaceState(null, "", "/")
       Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
     }

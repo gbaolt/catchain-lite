@@ -54,9 +54,10 @@ export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
   const hasProjects = snapshot.projects.size > 0
 
   // With no rows to return to, drop the hash now, so clearing the filters later does not jump to it.
+  const returnTo = useHashTarget("project")
   useEffect(() => {
-    if (rows.length === 0 && hashTarget("project") !== null) clearHash()
-  }, [rows.length])
+    if (rows.length === 0 && returnTo !== null) clearHash()
+  }, [rows.length, returnTo])
 
   return (
     <section aria-labelledby="projects-heading" className="px-page min-w-0 border-t pt-4">

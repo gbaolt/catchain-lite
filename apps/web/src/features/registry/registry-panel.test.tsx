@@ -537,6 +537,16 @@ describe("RegistryPanel pagination", () => {
       await vi.waitFor(() => expect(window.location.hash).toBe(""))
     })
 
+    it("drops a hash that arrives while no row matches the filters", async () => {
+      renderPanel("?network=anvil&q=99")
+      expect(screen.getByText("No matching projects")).toBeInTheDocument()
+      await act(async () => {
+        window.location.hash = "#project-8"
+        window.dispatchEvent(new HashChangeEvent("hashchange"))
+      })
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+    })
+
     it("stays on the page in the URL when the project is filtered out", async () => {
       onScreen("TR")
       window.location.hash = "#project-12"
