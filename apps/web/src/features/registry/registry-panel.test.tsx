@@ -427,28 +427,62 @@ describe("RegistryPanel pagination", () => {
     expect(updates).toEqual([])
   })
 
-  it("scrolls the kept row back on screen when the taller cards push it below the fold", async () => {
-    const viewport = mockViewport(true)
-    const scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
-    HTMLElement.prototype.scrollIntoView = scrollIntoView
-    // Every card sits below the viewport; table rows are hidden at phone width.
-    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
-      return { length: this.tagName === "LI" ? 1 : 0 } as DOMRectList
+  describe("keeping the row in the URL on screen while resizing", () => {
+    let scrollIntoView: ReturnType<typeof vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>>
+    let top = 100
+
+    beforeEach(() => {
+      scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
+      HTMLElement.prototype.scrollIntoView = scrollIntoView
+      top = 100
+      // Table rows lay out at desktop width and cards at phone width; both sit at `top`.
+      vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+        const desktop = window.matchMedia("(min-width: 48rem)").matches
+        return { length: this.tagName === (desktop ? "TR" : "LI") ? 1 : 0 } as DOMRectList
+      })
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top, bottom: top + 170 }) as DOMRect)
     })
-    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
-      () => ({ top: window.innerHeight + 10, bottom: window.innerHeight + 180 }) as DOMRect,
-    )
-    try {
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    })
+
+    async function resizeTo(viewport: ReturnType<typeof mockViewport>, desktop: boolean, rowTop: number) {
+      top = rowTop
+      await viewport.resize(desktop)
+      await act(async () => {
+        window.dispatchEvent(new Event("resize"))
+        // A reflow scroll during the resize is the browser's, not the reader's.
+        window.dispatchEvent(new Event("scroll"))
+      })
+    }
+
+    it("brings the row back when the taller cards push it below the fold, and again as the width keeps shrinking", async () => {
+      const viewport = mockViewport(true)
       renderPanel("?network=anvil&from=11")
-      await viewport.resize(false)
+      await resizeTo(viewport, false, window.innerHeight + 10)
       expect(footer("10 to 12 of 12 projects")).toBeInTheDocument()
       await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
       expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("link", { name: "Project #11" }).closest("li"))
       expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" })
-    } finally {
-      vi.restoreAllMocks()
-      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
-    }
+
+      // The scroll brought it back; narrowing further, at the same page size, pushes it down again.
+      top = 100
+      await act(async () => window.dispatchEvent(new Event("scroll")))
+      await resizeTo(viewport, false, window.innerHeight + 40)
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+    })
+
+    it("leaves a row the reader had scrolled away from", async () => {
+      const viewport = mockViewport(true)
+      renderPanel("?network=anvil&from=11")
+      top = -400
+      await act(async () => window.dispatchEvent(new Event("scroll")))
+      await resizeTo(viewport, false, -600)
+      await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    })
   })
 
   describe("returning to the project in the hash", () => {

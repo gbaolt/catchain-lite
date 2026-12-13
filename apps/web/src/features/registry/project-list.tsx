@@ -45,7 +45,7 @@ const SORT_ITEMS = SORT_KEYS.map((key) => ({ value: key, label: SORT_LABELS[key]
 
 const NUMERIC = "text-right tabular-nums"
 const STRETCHED_LINK =
-  "outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+  "outline-none after:absolute after:inset-0 hover:underline focus-visible:after:ring-2 focus-visible:after:ring-foreground focus-visible:after:ring-inset"
 
 /** Projects of one snapshot: filters and page in the URL, five rows per page on desktop and three on mobile. */
 export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
@@ -191,7 +191,7 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
   const visible = rows.slice(first, first + pageSize)
   const goTo = (page: number) => void setQuery({ from: page === 1 ? null : (page - 1) * pageSize + 1 })
 
-  useKeepRowOnScreen(rows[anchor]?.id, pageSize)
+  useKeepRowOnScreen(rows[anchor]?.id)
   useScrollToReturnedRow(returnTo, returnRow)
 
   return (
@@ -225,28 +225,50 @@ function shownRow(id: bigint | string) {
 }
 
 /**
- * Crossing the breakpoint keeps the row in the URL on the page, since the page is worked out from it.
- * The stacked cards are taller than table rows, so it can still move below the fold: scroll it back.
- * The row is looked up when the frame runs, so a poll in between cannot cancel the scroll.
+ * Resizing keeps the row in the URL on the page, since the page is worked out from it, but the layout
+ * still reflows: cards replace table rows below the breakpoint, and narrower cards grow taller. A row
+ * the reader could see can then move below the fold, so after each resize bring it back. A row the
+ * reader had scrolled away from is left alone.
  */
-function useKeepRowOnScreen(anchorId: bigint | undefined, pageSize: number) {
+function useKeepRowOnScreen(anchorId: bigint | undefined) {
   const anchor = useRef(anchorId)
+  const wasOnScreen = useRef(false)
   useEffect(() => {
     anchor.current = anchorId
-  })
-  const previous = useRef(pageSize)
+    wasOnScreen.current = rowOnScreen(anchorId)
+  }, [anchorId])
   useEffect(() => {
-    if (previous.current === pageSize) return
-    previous.current = pageSize
-    const frame = requestAnimationFrame(() => {
-      const row = anchor.current === undefined ? undefined : shownRow(anchor.current)
-      const box = row?.getBoundingClientRect()
-      if (box !== undefined && (box.top < 0 || box.bottom > window.innerHeight)) {
-        row?.scrollIntoView({ block: "nearest" })
-      }
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [pageSize])
+    let resizing = false
+    let frame = 0
+    // A resize reflows the page, and the scroll position the browser adjusts for it is not the reader's.
+    const onScroll = () => {
+      if (!resizing) wasOnScreen.current = rowOnScreen(anchor.current)
+    }
+    const onResize = () => {
+      resizing = true
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        resizing = false
+        const id = anchor.current
+        if (id !== undefined && wasOnScreen.current && !rowOnScreen(id)) {
+          shownRow(id)?.scrollIntoView({ block: "nearest" })
+        }
+        wasOnScreen.current = rowOnScreen(id)
+      })
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onResize)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onResize)
+    }
+  }, [])
+}
+
+function rowOnScreen(id: bigint | undefined) {
+  const box = id === undefined ? undefined : shownRow(id)?.getBoundingClientRect()
+  return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight
 }
 
 /**
