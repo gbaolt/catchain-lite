@@ -1,8 +1,12 @@
-import type { PublicClient } from "viem"
+import type { ContractFunctionReturnType, PublicClient } from "viem"
 
 import type { Deployment } from "./chains"
 import { carbonCreditAbi, registryAbi } from "./contracts"
 import type { ChainReader } from "./snapshot"
+
+type ProjectRow = ContractFunctionReturnType<typeof registryAbi, "view", "projects">
+/** Reads per id in readBatch: projects, minted, retired, revoked. */
+const CALLS_PER_PROJECT = 4
 
 /** ChainReader over a public client. Every read names the block it reads. */
 export function createViemReader(client: PublicClient, deployment: Deployment): ChainReader {
@@ -51,22 +55,8 @@ export function createViemReader(client: PublicClient, deployment: Deployment): 
       ]),
     })
     return ids.map((_, i) => {
-      const [project, minted, retired, revoked] = results.slice(i * 4, i * 4 + 4) as [
-        {
-          state: number
-          certifier: `0x${string}`
-          pdd_hash: `0x${string}`
-          v_hash: `0x${string}`
-          r_hash: `0x${string}`
-          verified_t: bigint
-          criteria_packed: bigint
-          ci_bps: bigint
-          reward: bigint
-        },
-        bigint,
-        bigint,
-        bigint,
-      ]
+      const row = results.slice(i * CALLS_PER_PROJECT, (i + 1) * CALLS_PER_PROJECT)
+      const [project, minted, retired, revoked] = row as [ProjectRow, bigint, bigint, bigint]
       return {
         state: project.state,
         certifier: project.certifier,
