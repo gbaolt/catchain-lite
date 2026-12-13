@@ -480,6 +480,22 @@ describe("RegistryPanel pagination", () => {
       expect(footer("10 to 12 of 12 projects")).toBeInTheDocument()
     })
 
+    it("leaves the hash of another history entry alone when the reader moves on before the scroll", async () => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] })
+      try {
+        onScreen("TR")
+        window.location.hash = "#project-7"
+        renderPanel("?network=anvil&page=2")
+        await act(async () => {}) // the page already matches; the scroll waits for the next frame
+        window.location.hash = "#project-3" // Back to an entry that returns to another project
+        await act(async () => vi.advanceTimersToNextFrame())
+        expect(scrollIntoView).not.toHaveBeenCalled()
+        expect(window.location.hash).toBe("#project-3")
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it("rewrites a page past the end, so a longer list later cannot move the reader off the project", async () => {
       // Opened from phone page 4 (rows 10 to 12), back at desktop width: row 12 is on page 3.
       onScreen("TR")

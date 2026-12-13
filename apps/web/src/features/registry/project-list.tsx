@@ -262,16 +262,27 @@ function useScrollToProjectHash(
       })
       return () => cancelAnimationFrame(frame)
     }
-    target.current = null
     // Once the page is in the URL and the rows around it are laid out, scroll and drop the hash.
-    void pageWrite.current.then(() =>
-      requestAnimationFrame(() => {
+    // The target stays pending until then; a refetch, resize or Back in between reruns this effect,
+    // which cancels this continuation and works from the new state.
+    let cancelled = false
+    let frame = 0
+    void pageWrite.current.then(() => {
+      if (cancelled) return
+      frame = requestAnimationFrame(() => {
+        target.current = null
+        // The reader may have left for another entry whose hash is not ours to drop.
+        if (hashTarget("project") !== id) return
         Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${id}"]`))
           .find((element) => element.getClientRects().length > 0)
           ?.scrollIntoView({ block: "center" })
         clearHash()
-      }),
-    )
+      })
+    })
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
   }, [rows, pageSize, urlPage, setQuery])
 }
 
