@@ -10,8 +10,13 @@ const serializeDashboard = createSerializer({
   network: dashboardParsers.network.withOptions({ clearOnDefault: false }),
 })
 
-/** Project page URL that keeps the reader's tab, network and filters. */
-export function useProjectHref(): (id: bigint) => string {
+/**
+ * Project page URL that keeps the reader's tab, network and filters. Given the project's row in the
+ * registry list, it also starts the registry from that row, so "Back to registry" opens the page
+ * that holds it at any width.
+ */
+export function useProjectHref(): (id: bigint, row?: number) => string {
   const [query] = useDashboardQuery()
-  return (id) => serializeDashboard(`/projects/${id.toString()}`, { ...query, project: null })
+  return (id, row) =>
+    serializeDashboard(`/projects/${id.toString()}`, { ...query, project: null, from: row ?? query.from })
 }

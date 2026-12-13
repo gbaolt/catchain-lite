@@ -40,8 +40,10 @@ const projectQueryParser = createParser({
   serialize: (value: string) => value,
 })
 
-// Registry page numbers: positive whole numbers. Out-of-range pages are clamped where the rows are known.
-const pageParser = createParser({
+// The registry row a page starts from, counted from 1. Pages are 5 rows wide on desktop and 3 on
+// phones, so the URL holds a row rather than a page number: it names the same rows at any width.
+// Rows past the end are clamped where the rows are known.
+const rowParser = createParser({
   parse: (value) => (/^[1-9]\d{0,8}$/.test(value) ? Number(value) : null),
   serialize: (value: number) => value.toString(),
 })
@@ -52,7 +54,7 @@ const push = { history: "push" } as const
  * The only URL contract: selections push a history entry so Back restores
  * them; typing in the project search replaces it. Invalid values parse to
  * null and fall back to the default. A new search, state, sort or network
- * returns the registry to page 1.
+ * returns the registry to its first row.
  */
 export const dashboardParsers = {
   tab: parseAsStringLiteral(DASHBOARD_TABS).withDefault("registry").withOptions(push),
@@ -63,7 +65,7 @@ export const dashboardParsers = {
   q: projectQueryParser.withOptions({ history: "replace" }),
   state: parseAsStringLiteral(PROJECT_STATES).withOptions(push),
   sort: parseAsStringLiteral(SORT_KEYS).withDefault("id-asc").withOptions(push),
-  page: pageParser.withDefault(1).withOptions(push),
+  from: rowParser.withDefault(1).withOptions(push),
   scenario: parseAsStringLiteral(SCENARIOS).withDefault("bau").withOptions(push),
 }
 
@@ -71,9 +73,9 @@ export function useDashboardQuery() {
   return useQueryStates(dashboardParsers)
 }
 
-const networkParsers = { network: dashboardParsers.network, page: dashboardParsers.page }
+const networkParsers = { network: dashboardParsers.network, from: dashboardParsers.from }
 
-/** The selected read network. Independent of any connected wallet. A new network starts on page 1. */
+/** The selected read network. Independent of any connected wallet. A new network starts on its first row. */
 export function useReadNetwork() {
   const [{ network: slug }, setQuery] = useQueryStates(networkParsers)
   return {
@@ -84,7 +86,7 @@ export function useReadNetwork() {
         // A null state lets the App Router take the new URL as its own (see clearHash in the registry).
         window.history.replaceState(null, "", window.location.pathname + window.location.search)
       }
-      return setQuery({ network: next, page: null })
+      return setQuery({ network: next, from: null })
     },
   }
 }

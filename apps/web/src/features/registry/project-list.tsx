@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from "react"
+import { useEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from "react"
 import Link from "next/link"
 import { ChevronLeftIcon, ChevronRightIcon, InboxIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
@@ -88,7 +88,7 @@ export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
                     const digits = event.target.value.replace(/\D/g, "")
                     const next = digits === "" ? null : digits
                     // A stripped letter leaves the search as it was; keep the page too.
-                    if (next !== q) void setQuery({ q: next, page: null }, { history: "replace" })
+                    if (next !== q) void setQuery({ q: next, from: null }, { history: "replace" })
                   }}
                 />
               </InputGroup>
@@ -99,7 +99,7 @@ export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
                 items={STATE_ITEMS}
                 onValueChange={(value) => {
                   if (value === null) return
-                  void setQuery({ state: value === ALL_STATES ? null : value, page: null })
+                  void setQuery({ state: value === ALL_STATES ? null : value, from: null })
                 }}
               >
                 <SelectTrigger aria-label="Filter by state" className="w-36">
@@ -119,7 +119,7 @@ export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
                 value={sort}
                 items={SORT_ITEMS}
                 onValueChange={(value) => {
-                  if (value !== null) void setQuery({ sort: value, page: null })
+                  if (value !== null) void setQuery({ sort: value, from: null })
                 }}
               >
                 <SelectTrigger aria-label="Sort projects" className="w-44">
@@ -149,7 +149,7 @@ export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
           title="No matching projects"
           description="Try another project ID or state."
           action={
-            <Button variant="outline" onClick={() => void setQuery({ q: null, state: null, page: null })}>
+            <Button variant="outline" onClick={() => void setQuery({ q: null, state: null, from: null })}>
               Clear filters
             </Button>
           }
@@ -175,48 +175,26 @@ function currentPageSize() {
 
 
 function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
-  const [{ page }, setQuery] = useDashboardQuery()
-  // React can mount with the server snapshot during a client navigation, which would count the page
-  // in desktop rows for one render and misread it as a resize. The rows only render in the browser,
-  // after the snapshot loads, so both snapshots read the real width.
+  const [{ from }, setQuery] = useDashboardQuery()
+  // React can mount with the server snapshot during a client navigation. The rows only render in the
+  // browser, after the snapshot loads, so both snapshots read the real width.
   const pageSize = useSyncExternalStore(subscribeToWidth, currentPageSize, currentPageSize)
   const pageCount = Math.ceil(rows.length / pageSize)
-  // A page past the end, from an old link or a shorter list, shows the last page.
-  const current = Math.min(page, pageCount)
+  // The page that holds the row in the URL, at this width. A row past the end, from an old link or a
+  // shorter list, shows the last page.
+  const anchor = Math.min(from, rows.length) - 1
+  const current = Math.floor(anchor / pageSize) + 1
   const first = (current - 1) * pageSize
   const visible = rows.slice(first, first + pageSize)
-  const goTo = (next: number) => void setQuery({ page: next === 1 ? null : next })
+  const goTo = (page: number) => void setQuery({ from: page === 1 ? null : (page - 1) * pageSize + 1 })
 
-  // Crossing the breakpoint changes the page size. Keep the first row the reader saw on the page,
-  // and on screen: the stacked cards are taller than table rows, so it can move below the fold.
-  const shown = useRef({ pageSize, first })
-  useLayoutEffect(() => {
-    const before = shown.current
-    shown.current = { pageSize, first }
-    if (before.pageSize === pageSize) return
-    const next = Math.floor(before.first / pageSize) + 1
-    shown.current = { pageSize, first: (next - 1) * pageSize }
-    if (next !== page) void setQuery({ page: next === 1 ? null : next }, { history: "replace" })
-    const kept = rows[before.first]
-    if (kept === undefined) return
-    const frame = requestAnimationFrame(() => {
-      const row = Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${kept.id}"]`)).find(
-        (element) => element.getClientRects().length > 0,
-      )
-      const box = row?.getBoundingClientRect()
-      if (box !== undefined && (box.top < 0 || box.bottom > window.innerHeight)) {
-        row?.scrollIntoView({ block: "nearest" })
-      }
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [pageSize, first, page, setQuery, rows])
-
-  useScrollToProjectHash(rows, pageSize, page, setQuery)
+  useKeepRowOnScreen(rows[anchor], pageSize)
+  useScrollToReturnedRow(visible)
 
   return (
     <>
-      <ProjectTable rows={visible} />
-      <ProjectCards rows={visible} />
+      <ProjectTable rows={visible} first={first} />
+      <ProjectCards rows={visible} first={first} />
       <div className="flex items-center justify-between gap-3 py-5">
         <small className="text-xs text-muted-foreground tabular-nums">
           {`${first + 1} to ${first + visible.length} of ${pluralize(rows.length, "project")}`}
@@ -236,67 +214,55 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
   )
 }
 
-/**
- * "Back to registry" links to #project-<id>. The page in its URL was counted at the width the project
- * was opened at, and fresh data can move rows, so find the project in the full list, open its page,
- * then scroll to it. The table and the cards both render every visible row, so neither can own that
- * id: scroll to whichever copy of the row is on screen.
- */
-function useScrollToProjectHash(
-  rows: ProjectRecord[],
-  pageSize: number,
-  urlPage: number,
-  setQuery: ReturnType<typeof useDashboardQuery>[1],
-) {
-  // The page write in flight. nuqs writes the URL after a short throttle; dropping the hash before
-  // then would replace the URL with the old page, and nuqs would sync back to it.
-  const pageWrite = useRef<Promise<unknown>>(Promise.resolve())
-  // The hash as it is now: Back or a new link can replace it while work is pending, and only the
-  // project it names now may move the page or be scrolled to.
-  const id = useHashTarget("project")
-  useEffect(() => {
-    if (id === null) return
-    const index = rows.findIndex((project) => project.id.toString() === id)
-    if (index === -1) {
-      clearHash()
-      return
-    }
-    const page = Math.floor(index / pageSize) + 1
-    // Compare with the page in the URL, not the clamped one shown, so a stale page past the end
-    // cannot come back into range when the list grows.
-    if (page !== urlPage) {
-      // Write in the next frame: on a client navigation this effect runs in the commit that brings the
-      // new URL, before nuqs syncs to it, and that sync would discard a write made now.
-      const frame = requestAnimationFrame(() => {
-        if (hashTarget("project") !== id) return
-        pageWrite.current = setQuery({ page: page === 1 ? null : page }, { history: "replace" })
-      })
-      return () => cancelAnimationFrame(frame)
-    }
-    // Once the page is in the URL and the rows around it are laid out, scroll and drop the hash.
-    // A refetch, resize or Back in between reruns this effect, which cancels this continuation and
-    // works from the new state.
-    let cancelled = false
-    let frame = 0
-    void pageWrite.current.then(() => {
-      if (cancelled) return
-      frame = requestAnimationFrame(() => {
-        // The reader may have left for another entry whose hash is not ours to drop.
-        if (hashTarget("project") !== id) return
-        Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${id}"]`))
-          .find((element) => element.getClientRects().length > 0)
-          ?.scrollIntoView({ block: "center" })
-        clearHash()
-      })
-    })
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(frame)
-    }
-  }, [id, rows, pageSize, urlPage, setQuery])
+/** The copy of a project's row on screen: the table and the cards both render every visible row. */
+function shownRow(id: bigint | string) {
+  return Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${id.toString()}"]`)).find(
+    (element) => element.getClientRects().length > 0,
+  )
 }
 
-function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
+/**
+ * Crossing the breakpoint keeps the row in the URL on the page, since the page is worked out from it.
+ * The stacked cards are taller than table rows, so it can still move below the fold: scroll it back.
+ */
+function useKeepRowOnScreen(anchor: ProjectRecord | undefined, pageSize: number) {
+  const previous = useRef(pageSize)
+  useEffect(() => {
+    if (previous.current === pageSize) return
+    previous.current = pageSize
+    if (anchor === undefined) return
+    const frame = requestAnimationFrame(() => {
+      const row = shownRow(anchor.id)
+      const box = row?.getBoundingClientRect()
+      if (box !== undefined && (box.top < 0 || box.bottom > window.innerHeight)) {
+        row?.scrollIntoView({ block: "nearest" })
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [anchor, pageSize])
+}
+
+/**
+ * "Back to registry", and browser Back from a project opened here, name the project's row in the
+ * hash; the URL already starts the list from that row. Scroll to it once laid out, then drop the
+ * hash so paging on or switching tabs does not jump back to it.
+ */
+function useScrollToReturnedRow(visible: ProjectRecord[]) {
+  const id = useHashTarget("project")
+  const shownIds = visible.map((project) => project.id.toString()).join(",")
+  useEffect(() => {
+    if (id === null) return
+    const frame = requestAnimationFrame(() => {
+      // Back may have brought another entry, whose hash is its own to handle.
+      if (hashTarget("project") !== id) return
+      if (shownIds.split(",").includes(id)) shownRow(id)?.scrollIntoView({ block: "center" })
+      clearHash()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [id, shownIds])
+}
+
+function ProjectTable({ rows, first }: { rows: ProjectRecord[]; first: number }) {
   const projectHref = useProjectHref()
   return (
     <div className="hidden md:block">
@@ -322,7 +288,7 @@ function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((project) => (
+          {rows.map((project, index) => (
             <TableRow
               key={project.id.toString()}
               data-project-row={project.id.toString()}
@@ -331,9 +297,9 @@ function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
             >
               <TableCell className="pl-0 font-medium tabular-nums">
                 <Link
-                  href={projectHref(project.id)}
+                  href={projectHref(project.id, first + index + 1)}
                   className="hover:underline"
-                  onClick={(event) => rememberProjectRow(event, project.id)}
+                  onNavigate={() => rememberProjectRow(project.id, first + index + 1)}
                 >
                   #{project.id.toString()}
                 </Link>
@@ -365,11 +331,11 @@ function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
   )
 }
 
-function ProjectCards({ rows }: { rows: ProjectRecord[] }) {
+function ProjectCards({ rows, first }: { rows: ProjectRecord[]; first: number }) {
   const projectHref = useProjectHref()
   return (
     <ul aria-label="Projects" className="flex flex-col md:hidden">
-      {rows.map((project) => (
+      {rows.map((project, index) => (
         <li
           key={project.id.toString()}
           data-project-row={project.id.toString()}
@@ -377,9 +343,9 @@ function ProjectCards({ rows }: { rows: ProjectRecord[] }) {
         >
           <div className="flex items-center justify-between gap-2">
             <Link
-              href={projectHref(project.id)}
+              href={projectHref(project.id, first + index + 1)}
               className={`${STRETCHED_LINK} text-base font-semibold tabular-nums`}
-              onClick={(event) => rememberProjectRow(event, project.id)}
+              onNavigate={() => rememberProjectRow(project.id, first + index + 1)}
             >
               Project #{project.id.toString()}
             </Link>

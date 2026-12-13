@@ -18,7 +18,7 @@ const ROW_FRAGMENT: Record<DashboardTab, string | null> = {
 }
 
 /**
- * Registry URL with the reader's tab, network, filters and page, minus the open project.
+ * Registry URL with the reader's tab, network, filters and row, minus the open project.
  * Given the project the reader came from, it also points at that project's row in the tab.
  */
 export function useRegistryHref(from?: bigint) {

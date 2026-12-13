@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type MouseEvent } from "react"
+import { useSyncExternalStore } from "react"
 
 /**
  * The project id in a "#<prefix>-<id>" hash, which "Back to registry" adds to point at the row
@@ -24,16 +24,17 @@ export function clearHash() {
 }
 
 /**
- * Tags the registry's history entry with the project row being opened, so browser Back comes back
- * to that row at the reader's width then, as "Back to registry" does: a page counted at another width
- * would show other rows. Next's own history state is kept, so the App Router leaves its URL alone and
- * the navigation that follows pushes the project after this entry. Modified clicks open a new tab
- * and leave the entry alone.
+ * Called as a project link navigates: starts the registry's history entry from the project's row
+ * (counted from 1) and names the row in the hash, so browser Back opens the page that holds it at
+ * the reader's width then and scrolls to it, as "Back to registry" does. Next's own history state is
+ * kept, so the App Router leaves its URL alone and pushes the project after this entry.
  */
-export function rememberProjectRow(event: MouseEvent<HTMLAnchorElement>, id: bigint) {
-  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-  const { pathname, search } = window.location
-  window.history.replaceState(window.history.state, "", `${pathname}${search}#project-${id.toString()}`)
+export function rememberProjectRow(id: bigint, row: number) {
+  const params = new URLSearchParams(window.location.search)
+  if (row === 1) params.delete("from")
+  else params.set("from", row.toString())
+  const search = params.size > 0 ? `?${params.toString()}` : ""
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${search}#project-${id.toString()}`)
 }
 
 function subscribeToHash(onChange: () => void) {

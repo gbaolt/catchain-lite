@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import { dashboardParsers, useDashboardQuery, useReadNetwork } from "@/lib/url-state"
 
-const { tab, network, project, q, state, sort, page, scenario } = dashboardParsers
+const { tab, network, project, q, state, sort, from, scenario } = dashboardParsers
 
 function readQuery(searchParams: string) {
   const { result } = renderHook(() => useDashboardQuery(), {
@@ -43,10 +43,10 @@ describe("URL parsers reject invalid links", () => {
     expect(project.parse(project.serialize(id))).toBe(id)
   })
 
-  it("reads pages as positive whole numbers", () => {
-    expect(page.parse("3")).toBe(3)
+  it("reads the starting row as a positive whole number", () => {
+    expect(from.parse("3")).toBe(3)
     for (const bad of ["0", "-1", "03", "1.5", "1e2", "two", "", "9".repeat(10)]) {
-      expect(page.parse(bad)).toBeNull()
+      expect(from.parse(bad)).toBeNull()
     }
   })
 
@@ -65,7 +65,7 @@ describe("useDashboardQuery", () => {
       q: null,
       state: null,
       sort: "id-asc",
-      page: 1,
+      from: 1,
       scenario: "bau",
     })
   })
@@ -82,11 +82,11 @@ describe("useDashboardQuery", () => {
 })
 
 describe("useReadNetwork", () => {
-  it("starts the registry on page 1 when the network changes", async () => {
+  it("starts the registry from its first row when the network changes", async () => {
     const updates: UrlUpdateEvent[] = []
     const { result } = renderHook(() => useReadNetwork(), {
       wrapper: ({ children }) => (
-        <NuqsTestingAdapter searchParams="?network=anvil&state=ISSUED&page=3" onUrlUpdate={(event) => updates.push(event)}>
+        <NuqsTestingAdapter searchParams="?network=anvil&state=ISSUED&from=11" onUrlUpdate={(event) => updates.push(event)}>
           {children}
         </NuqsTestingAdapter>
       ),
@@ -94,7 +94,7 @@ describe("useReadNetwork", () => {
     await act(() => result.current.setNetwork("sepolia"))
     const params = updates.at(-1)?.searchParams
     expect(params?.get("network")).toBe("sepolia")
-    expect(params?.has("page")).toBe(false)
+    expect(params?.has("from")).toBe(false)
     expect(params?.get("state")).toBe("ISSUED")
     expect(result.current.network.slug).toBe("sepolia")
   })

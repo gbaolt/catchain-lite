@@ -82,13 +82,13 @@ describe("ProjectEvidence states", () => {
     expect(refetch).toHaveBeenCalledOnce()
   })
 
-  it("links back to the registry with the network, filters and page it came from", () => {
-    renderPage("9", "?network=sepolia&state=ISSUED&sort=id-desc&q=9&tab=registry&project=9&page=3")
+  it("links back to the registry with the network, filters and row it came from", () => {
+    renderPage("9", "?network=sepolia&state=ISSUED&sort=id-desc&q=9&tab=registry&project=9&from=8")
     const href = screen.getByRole("link", { name: "Back to registry" }).getAttribute("href") ?? ""
     const url = new URL(href, "http://x")
     expect(url.hash).toBe("#project-9")
     const params = url.searchParams
-    expect(params.get("page")).toBe("3")
+    expect(params.get("from")).toBe("8")
     expect(params.get("network")).toBe("sepolia")
     expect(params.get("state")).toBe("ISSUED")
     expect(params.get("sort")).toBe("id-desc")
