@@ -196,6 +196,19 @@ describe("RegistryPanel rows", () => {
     }
   })
 
+  it("opens a project from anywhere on its row, but not from the copy button", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    const link = within(rowOf(3)).getByRole("link", { name: "#3" })
+    const opened = vi.fn((event: Event) => event.preventDefault())
+    link.addEventListener("click", opened)
+
+    await user.click(within(rowOf(3)).getByText("2026"))
+    expect(opened).toHaveBeenCalledOnce()
+    await user.click(within(rowOf(3)).getByRole("button", { name: "Copy entity address" }))
+    expect(opened).toHaveBeenCalledOnce()
+  })
+
   it("shows the issued score, credits and state of a project", () => {
     renderPanel()
     const cells = within(rowOf(3)).getAllByRole("cell")

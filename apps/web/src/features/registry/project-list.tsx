@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, type MouseEvent } from "react"
 import Link from "next/link"
 import { ChevronLeftIcon, ChevronRightIcon, InboxIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
@@ -206,14 +206,14 @@ function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
         </TableHeader>
         <TableBody>
           {rows.map((project) => (
-            <TableRow key={project.id.toString()} className="relative">
+            <TableRow key={project.id.toString()} className="cursor-pointer" onClick={openRowLink}>
               <TableCell className="pl-0 font-medium tabular-nums">
-                <Link href={projectHref(project.id)} className={STRETCHED_LINK}>
+                <Link href={projectHref(project.id)} className="hover:underline">
                   #{project.id.toString()}
                 </Link>
               </TableCell>
               <TableCell className="max-w-48">
-                <HexValue value={project.entity} label="entity address" className="relative z-10" />
+                <HexValue value={project.entity} label="entity address" />
               </TableCell>
               <TableCell className="tabular-nums">{project.year.toString()}</TableCell>
               <TableCell>
@@ -277,6 +277,18 @@ function ProjectCards({ rows }: { rows: ProjectRecord[] }) {
       ))}
     </ul>
   )
+}
+
+/**
+ * A click anywhere on a table row opens its project through the row's own link.
+ * Safari does not position a stretched link against a <tr>, so the table cannot use one.
+ * Clicks on controls inside the row and text selections are left alone.
+ */
+function openRowLink(event: MouseEvent<HTMLTableRowElement>) {
+  const target = event.target as HTMLElement
+  if (target.closest("a, button") !== null) return
+  if ((window.getSelection()?.toString() ?? "") !== "") return
+  event.currentTarget.querySelector("a")?.click()
 }
 
 /** The issued score, or why there is none. A score of 0 is a score. */

@@ -115,9 +115,9 @@ function CiHistory({ snapshot }: { snapshot: Snapshot }) {
         </TableBody>
       </Table>
       {awaiting.map((project) => (
-        <aside key={project.id.toString()} className="pt-4 text-[13px] text-muted-foreground">
+        <p key={project.id.toString()} className="pt-4 text-[13px] text-muted-foreground">
           {`Project #${project.id} is verified and awaiting issuance. It has no issued score.`}
-        </aside>
+        </p>
       ))}
     </div>
   )

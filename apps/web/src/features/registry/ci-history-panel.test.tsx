@@ -143,22 +143,23 @@ describe("CiHistoryPanel records", () => {
 describe("CiHistoryPanel chart", () => {
   it("draws one point per issuance in the table's order, reversed", () => {
     const { container } = renderPanel()
-    const circles = [...container.querySelectorAll("svg circle[data-project]")]
-    const points = circles.map((circle) => [circle.getAttribute("data-project"), circle.getAttribute("data-bps")])
+    const circles = [...container.querySelectorAll("svg circle")]
+    const titles = circles.map((circle) => circle.querySelector("title")?.textContent)
     const rows = bodyRows()
       .map((row) => {
         const cells = within(row).getAllByRole("cell")
-        return [digits(cells[0].textContent), digits(cells[2].textContent)]
+        return `${cells[0].textContent} · ${cells[2].textContent}`
       })
       .reverse()
-    expect(points).toEqual([
-      ["1", "7650"],
-      ["2", "0"],
-      ["3", "7500"],
-      ["5", "8000"],
-    ])
-    expect(points).toEqual(rows)
-    expect(circles[2].querySelector("title")).toHaveTextContent("#3 · 7500 bps")
+    expect(titles).toEqual(["#1 · 7,650 bps", "#2 · 0 bps", "#3 · 7,500 bps", "#5 · 8,000 bps"])
+    expect(titles).toEqual(rows)
+    // Higher scores sit higher (smaller y); points run left to right in issuance order.
+    const ys = circles.map((circle) => Number(circle.getAttribute("cy")))
+    const xs = circles.map((circle) => Number(circle.getAttribute("cx")))
+    expect(ys[3]).toBeLessThan(ys[0])
+    expect(ys[0]).toBeLessThan(ys[2])
+    expect(ys[2]).toBeLessThan(ys[1])
+    expect(xs).toEqual([...xs].sort((a, b) => a - b))
   })
 
   it("describes the chart and its reading order", () => {

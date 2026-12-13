@@ -1,6 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
+
+import { formatQuantity } from "@/lib/format"
+
+import { pluralize } from "./score-text"
 
 export type ChartPoint = { id: bigint; bps: bigint }
 
@@ -54,7 +58,7 @@ function CiChart({ points, width }: { points: readonly ChartPoint[]; width: numb
     <svg
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`Credibility index at issuance for ${points.length} projects, 0 to 100 percent`}
+      aria-label={`Credibility index at issuance for ${pluralize(points.length, "project")}, 0 to 100 percent`}
       className="block h-auto w-full"
     >
       {TICKS.map((tick) => {
@@ -84,10 +88,8 @@ function CiChart({ points, width }: { points: readonly ChartPoint[]; width: numb
           fill="var(--chart-3)"
           stroke="var(--background)"
           strokeWidth={2}
-          data-project={point.id.toString()}
-          data-bps={point.bps.toString()}
         >
-          <title>{`#${point.id} · ${point.bps} bps`}</title>
+          <title>{`#${point.id} · ${formatQuantity(point.bps)} bps`}</title>
         </circle>
       ))}
       {labelIndices(xs).map((i) => (
@@ -115,9 +117,12 @@ export function CiHistoryChart({ points }: { points: readonly ChartPoint[] }) {
   const ref = useRef<HTMLElement>(null)
   const [width, setWidth] = useState<number | null>(null)
 
-  useEffect(() => {
+  // Layout effect: the first paint already uses the real width, so a phone never shows the desktop viewBox.
+  useLayoutEffect(() => {
     const figure = ref.current
-    if (figure === null || typeof ResizeObserver === "undefined") return
+    if (figure === null) return
+    if (figure.clientWidth > 0) setWidth(figure.clientWidth)
+    if (typeof ResizeObserver === "undefined") return
     const observer = new ResizeObserver(([entry]) => {
       const measured = Math.round(entry.contentRect.width)
       if (measured > 0) setWidth(measured)
