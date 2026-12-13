@@ -1,8 +1,17 @@
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+
+/* Shell gutter: 16px on mobile, 40px from the sm breakpoint. */
+@utility px-page {
+  padding-inline: --spacing(4);
+  @variant sm {
+    padding-inline: --spacing(10);
+  }
+}
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -121,7 +130,7 @@
     @apply border-border outline-ring/50;
     }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground tabular-nums;
     }
   html {
     @apply font-sans;

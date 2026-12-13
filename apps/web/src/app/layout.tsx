@@ -1,15 +1,24 @@
+import type { Metadata } from "next"
+import { Suspense } from "react"
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
-import { ThemeProvider } from "@/components/theme-provider"
-import { cn } from "@/lib/utils";
+import { Providers } from "@/components/providers"
+import { SiteHeader } from "@/components/site-header"
+import { WalletNetworkAlert } from "@/components/wallet-network-alert"
+import { cn } from "@/lib/utils"
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'})
+const fontSans = Geist({ subsets: ["latin"], variable: "--font-sans" })
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
 })
+
+export const metadata: Metadata = {
+  title: "CATchain-Lite",
+  description: "Public carbon credit registry records, read directly from the chain.",
+}
 
 export default function RootLayout({
   children,
@@ -20,10 +29,16 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn("antialiased", fontMono.variable, "font-sans", geist.variable)}
+      className={cn("antialiased", fontMono.variable, "font-sans", fontSans.variable)}
     >
-      <body>
-        <ThemeProvider>{children}</ThemeProvider>
+      <body className="flex min-h-svh flex-col">
+        <Providers>
+          <SiteHeader />
+          <Suspense fallback={null}>
+            <WalletNetworkAlert />
+          </Suspense>
+          <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+        </Providers>
       </body>
     </html>
   )
