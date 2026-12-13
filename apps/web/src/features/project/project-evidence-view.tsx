@@ -23,13 +23,18 @@ const UNIT = "tCO₂e"
 
 export type ProjectEvidenceViewProps = {
   project: ProjectRecord
+  /** Deployment.key of the snapshot, so a check never carries over to another chain. */
+  deploymentKey: string
   /** The project's events in chain order, from selectProjectEvents. */
   events: ProjectEvent[]
   headBlock: bigint
   networkName: string
 }
 
-export function ProjectEvidenceView({ project, events, headBlock, networkName }: ProjectEvidenceViewProps) {
+export function ProjectEvidenceView({ project, deploymentKey, events, headBlock, networkName }: ProjectEvidenceViewProps) {
+  const references = digestReferences(project)
+  // A new chain, project or logged digest starts a fresh check; a poll of the same record does not.
+  const checkKey = [deploymentKey, project.id, ...references.map((r) => r.digest)].join(":")
   return (
     <div className="px-page flex min-w-0 flex-col gap-6 py-6">
       <BackToRegistry />
@@ -52,7 +57,7 @@ export function ProjectEvidenceView({ project, events, headBlock, networkName }:
           </section>
           <section aria-labelledby="document" className="flex min-w-0 flex-col gap-3">
             <h2 id="document" className="text-lg font-semibold">Check a document</h2>
-            <DocumentCheck key={String(project.id)} references={digestReferences(project)} />
+            <DocumentCheck key={checkKey} references={references} />
           </section>
         </div>
       </div>
@@ -60,7 +65,7 @@ export function ProjectEvidenceView({ project, events, headBlock, networkName }:
   )
 }
 
-function ProjectHeading({ project, headBlock, networkName }: Omit<ProjectEvidenceViewProps, "events">) {
+function ProjectHeading({ project, headBlock, networkName }: Omit<ProjectEvidenceViewProps, "events" | "deploymentKey">) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
@@ -125,7 +130,11 @@ function IssuanceSummary({ project }: { project: ProjectRecord }) {
         </Metric>
       </dl>
       {issuance === null ? null : <CreditSplit reward={issuance.reward} buffer={issuance.buffer} unit={UNIT} />}
-      {revocation === null ? null : (
+      {revocation === null ? null : issuance === null ? (
+        <p className="border-l-2 border-destructive pl-3 text-xs font-medium text-destructive">
+          Project revoked before issuance. No credits were minted or burned.
+        </p>
+      ) : (
         <div className="flex min-w-0 flex-col gap-2 border-l-2 border-destructive pl-3 text-xs">
           <p className="font-medium text-destructive">Credits revoked. Issuance history is retained.</p>
           <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 tabular-nums">
@@ -192,6 +201,10 @@ function describe(event: ProjectEvent): TimelineEntry {
         tone: "default",
       }
     case "Revoked":
+      // Registry.vy:410 also revokes a VERIFIED project, which burns nothing.
+      if (event.args.burned === 0n && event.args.fromBuffer === 0n) {
+        return { title: "Project revoked", detail: "No credits burned", tone: "destructive" }
+      }
       return {
         title: "Credits revoked",
         detail: `${formatQuantity(event.args.burned)} burned, ${formatQuantity(event.args.fromBuffer)} from buffer`,

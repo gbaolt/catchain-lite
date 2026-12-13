@@ -6,9 +6,14 @@ import { ProjectEvidenceSkeleton } from "@/features/project/project-evidence-ske
 
 type Props = { params: Promise<{ id: string }> }
 
+// Server copy of the uint256 rule in dashboardParsers.project, which is client-only.
+function isProjectId(id: string) {
+  return /^[1-9]\d{0,77}$/.test(id) && BigInt(id) < 1n << 256n
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
-  return { title: /^[1-9]\d{0,77}$/.test(id) ? `Project #${id} · CATchain-Lite` : "Project · CATchain-Lite" }
+  return { title: isProjectId(id) ? `Project #${id} · CATchain-Lite` : "Project · CATchain-Lite" }
 }
 
 export default async function ProjectPage({ params }: Props) {

@@ -86,6 +86,7 @@ function ProjectEvidenceForId({ id }: { id: bigint }) {
   return (
     <ProjectEvidenceView
       project={project}
+      deploymentKey={snapshot.deployment.key}
       events={selectProjectEvents(snapshot, id)}
       headBlock={snapshot.head.number}
       networkName={network.name}

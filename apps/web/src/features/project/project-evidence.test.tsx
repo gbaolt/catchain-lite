@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from "react"
 import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -7,7 +8,7 @@ import { renderWithProviders } from "@/test/render"
 import type { ReadTarget, Snapshot } from "@/lib/chain"
 
 import { ProjectEvidence } from "./project-evidence"
-import { CRITERIA_SLOTS, issuedProject, ref, snapshotOf } from "./test-fixtures"
+import { CRITERIA_SLOTS, issuedProject, ref, sha256Hex, snapshotOf, VERIFICATION_PDF } from "./test-fixtures"
 
 type QueryState = {
   target: ReadTarget
@@ -141,7 +142,7 @@ describe("ProjectEvidence record", () => {
   it("keeps a revoked issuance on record and marks REVOKED destructive", () => {
     const revoked = issuedProject({
       state: "REVOKED",
-      revocation: { burned: 2400n, fromBuffer: 600n, reason: `0x${"ab".repeat(32)}`, ref: ref(870) },
+      revocation: { burned: 1800n, fromBuffer: 600n, reason: `0x${"ab".repeat(32)}`, ref: ref(870) },
     })
     query.current = loaded(snapshotOf([revoked]))
     renderPage("9")
@@ -150,7 +151,7 @@ describe("ProjectEvidence record", () => {
     expect(within(summary).getByText("Reward issued (tradeable)").nextSibling).toHaveTextContent("2,400 tCO₂e")
     expect(within(summary).getByText("Buffer (locked)").nextSibling).toHaveTextContent("600 tCO₂e")
     expect(within(summary).getByText("Credits revoked. Issuance history is retained.")).toBeInTheDocument()
-    expect(within(summary).getByText("Burned from entity").nextSibling).toHaveTextContent("2,400 tCO₂e")
+    expect(within(summary).getByText("Burned from entity").nextSibling).toHaveTextContent("1,800 tCO₂e")
     expect(within(summary).getByText("Burned from buffer").nextSibling).toHaveTextContent("600 tCO₂e")
     expect(screen.getByText("Credits revoked")).toBeInTheDocument()
   })
@@ -194,5 +195,61 @@ describe("ProjectEvidence record", () => {
     ])
     expect(within(items[0]).getByText("Block 842")).toBeInTheDocument()
     expect(within(items[0]).getByRole("button", { name: "Copy transaction hash" })).toBeInTheDocument()
+  })
+
+  it("shows a project revoked from VERIFIED as never issued, with nothing burned", () => {
+    const revoked = issuedProject({
+      state: "REVOKED",
+      issuance: null,
+      revocation: { burned: 0n, fromBuffer: 0n, reason: `0x${"ab".repeat(32)}`, ref: ref(870) },
+    })
+    query.current = loaded(snapshotOf([revoked]))
+    renderPage("9")
+    const summary = screen.getByRole("region", { name: "Issuance" })
+    expect(within(summary).getByText("Project revoked before issuance. No credits were minted or burned.")).toBeInTheDocument()
+    expect(within(summary).queryByText("Burned from entity")).toBeNull()
+    expect(within(summary).getAllByText("Not issued")).toHaveLength(3)
+    expect(screen.getByText("Project revoked")).toBeInTheDocument()
+    expect(screen.getByText("No credits burned")).toBeInTheDocument()
+  })
+})
+
+describe("ProjectEvidence document check across reads", () => {
+  function Harness({ first }: { first: Snapshot }) {
+    const [snapshot, setSnapshot] = useState(first)
+    query.current = loaded(snapshot)
+    return (
+      <>
+        <button onClick={() => setSnapshot(snapshotOf([...snapshot.projects.values()], snapshot.head.number + 1n))}>poll</button>
+        <button onClick={() => setSnapshot(snapshotOf([issuedProject({ verification: { ...issuedProject().verification!, vHash: sha256Hex(new Uint8Array([1])) } })]))}>
+          reorg
+        </button>
+        <ProjectEvidence rawId="9" />
+      </>
+    )
+  }
+
+  async function matchVerification(user: ReturnType<typeof userEvent.setup>) {
+    const file = new File([VERIFICATION_PDF.slice().buffer as ArrayBuffer], "v.pdf", { type: "application/pdf" })
+    await user.upload(screen.getByLabelText(/PDF file to check/), file)
+    expect(await screen.findByText("Match")).toBeInTheDocument()
+  }
+
+  it("keeps a result while polls return the same record", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Harness first={snapshotOf([issuedProject()])} />, { searchParams: "?network=anvil" })
+    await matchVerification(user)
+    await user.click(screen.getByRole("button", { name: "poll" }))
+    expect(screen.getByText("Anvil at block 901")).toBeInTheDocument()
+    expect(screen.getByText("Match")).toBeInTheDocument()
+  })
+
+  it("clears a result when the logged digest changes under the same project ID", async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Harness first={snapshotOf([issuedProject()])} />, { searchParams: "?network=anvil" })
+    await matchVerification(user)
+    await user.click(screen.getByRole("button", { name: "reorg" }))
+    expect(screen.queryByText("Match")).toBeNull()
+    expect(screen.getByText("Choose a PDF to compare with the recorded SHA-256 hash.")).toBeInTheDocument()
   })
 })
