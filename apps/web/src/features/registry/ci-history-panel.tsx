@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import Link from "next/link"
 import { ChartNoAxesColumnIcon } from "lucide-react"
 
@@ -11,6 +12,7 @@ import type { Snapshot } from "@/lib/chain"
 import { formatQuantity } from "@/lib/format"
 
 import { CiHistoryChart } from "./ci-history-chart"
+import { clearHash, hashTarget } from "./hash-target"
 import { useProjectHref } from "./project-href"
 import { awaitingIssuance, issuanceHistory } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"
@@ -32,6 +34,7 @@ export function CiHistoryPanel() {
 
 function CiHistory({ snapshot }: { snapshot: Snapshot }) {
   const projectHref = useProjectHref()
+  useScrollToIssuanceHash()
   const history = issuanceHistory(snapshot)
   const awaiting = awaitingIssuance(snapshot)
   const latest = history.at(-1)
@@ -121,4 +124,20 @@ function CiHistory({ snapshot }: { snapshot: Snapshot }) {
       ))}
     </div>
   )
+}
+
+/**
+ * "Back to registry" from a project opened here links to #issuance-<id>. The rows render only once
+ * the snapshot loads, after Next has looked for the hash, so scroll to the row once it is laid out.
+ */
+function useScrollToIssuanceHash() {
+  useEffect(() => {
+    const id = hashTarget("issuance")
+    if (id === null) return
+    clearHash()
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`issuance-${id}`)?.scrollIntoView({ block: "center" })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
 }

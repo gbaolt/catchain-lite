@@ -95,6 +95,15 @@ describe("ProjectEvidence states", () => {
     expect(params.get("q")).toBe("9")
     expect(params.has("project")).toBe(false)
   })
+
+  it.each([
+    ["ci-history", "#issuance-9"],
+    ["nyc", ""],
+  ])("points the registry link from the %s tab at %s", (tab, hash) => {
+    renderPage("9", `?network=anvil&tab=${tab}`)
+    const href = screen.getByRole("link", { name: "Back to registry" }).getAttribute("href") ?? ""
+    expect(new URL(href, "http://x").hash).toBe(hash)
+  })
 })
 
 describe("ProjectEvidence record", () => {

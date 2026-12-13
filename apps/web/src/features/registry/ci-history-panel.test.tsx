@@ -202,3 +202,21 @@ describe("labelIndices", () => {
     expect(labelIndices([])).toEqual([])
   })
 })
+
+describe("CiHistoryPanel return from a project", () => {
+  it("scrolls to the issuance row in the hash and drops the hash", async () => {
+    const scrollIntoView = vi.fn()
+    // jsdom has no scrollIntoView.
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    window.location.hash = "#issuance-3"
+    try {
+      renderPanel()
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById("issuance-3"))
+      expect(window.location.hash).toBe("")
+    } finally {
+      window.history.replaceState(null, "", "/")
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    }
+  })
+})

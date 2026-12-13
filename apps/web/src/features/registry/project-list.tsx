@@ -17,6 +17,7 @@ import { PROJECT_STATES, type ProjectRecord, type ProjectState, type Snapshot } 
 import { formatQuantity } from "@/lib/format"
 import { SORT_KEYS, useDashboardQuery, type SortKey } from "@/lib/url-state"
 
+import { clearHash, hashTarget } from "./hash-target"
 import { useProjectHref } from "./project-href"
 import { filterProjects } from "./registry-rows"
 import { formatPercent, formatScore, pluralize } from "./score-text"
@@ -79,7 +80,9 @@ export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
                   value={q ?? ""}
                   onChange={(event) => {
                     const digits = event.target.value.replace(/\D/g, "")
-                    void setQuery({ q: digits === "" ? null : digits, page: null }, { history: "replace" })
+                    const next = digits === "" ? null : digits
+                    // A stripped letter leaves the search as it was; keep the page too.
+                    if (next !== q) void setQuery({ q: next, page: null }, { history: "replace" })
                   }}
                 />
               </InputGroup>
@@ -188,7 +191,7 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
     if (next !== page) void setQuery({ page: next === 1 ? null : next }, { history: "replace" })
   }, [pageSize, first, page, setQuery])
 
-  useScrollToProjectHash()
+  useScrollToProjectHash(rows, pageSize, current, setQuery)
 
   return (
     <>
@@ -214,18 +217,45 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
 }
 
 /**
- * "Back to registry" links to #project-<id>. The table and the cards both render every visible row,
- * so neither can own that id: scroll to whichever copy of the row is on screen instead.
+ * "Back to registry" links to #project-<id>. The page in its URL was counted at the width the project
+ * was opened at, and fresh data can move rows, so find the project in the full list, open its page,
+ * then scroll to it. The table and the cards both render every visible row, so neither can own that
+ * id: scroll to whichever copy of the row is on screen.
  */
-function useScrollToProjectHash() {
+function useScrollToProjectHash(
+  rows: ProjectRecord[],
+  pageSize: number,
+  current: number,
+  setQuery: ReturnType<typeof useDashboardQuery>[1],
+) {
+  // undefined until read on mount; null once handled or when the hash names no project.
+  const target = useRef<string | null | undefined>(undefined)
   useEffect(() => {
-    const match = /^#project-(\d{1,78})$/.exec(window.location.hash)
-    if (match === null) return
-    const target = Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${match[1]}"]`)).find(
-      (element) => element.getClientRects().length > 0,
-    )
-    target?.scrollIntoView({ block: "center" })
-  }, [])
+    if (target.current === undefined) {
+      target.current = hashTarget("project")
+    }
+    const id = target.current
+    if (id === null) return
+    const index = rows.findIndex((project) => project.id.toString() === id)
+    if (index === -1) {
+      target.current = null
+      clearHash()
+      return
+    }
+    const page = Math.floor(index / pageSize) + 1
+    if (page !== current) {
+      void setQuery({ page: page === 1 ? null : page }, { history: "replace" })
+      return
+    }
+    target.current = null
+    clearHash()
+    // Scroll once the page around the rows is laid out.
+    requestAnimationFrame(() => {
+      Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${id}"]`))
+        .find((element) => element.getClientRects().length > 0)
+        ?.scrollIntoView({ block: "center" })
+    })
+  }, [rows, pageSize, current, setQuery])
 }
 
 function ProjectTable({ rows }: { rows: ProjectRecord[] }) {
@@ -343,10 +373,13 @@ function ProjectCards({ rows }: { rows: ProjectRecord[] }) {
  * Clicks on controls inside the row and text selections are left alone.
  */
 function openRowLink(event: MouseEvent<HTMLTableRowElement>) {
-  const target = event.target as HTMLElement
-  if (target.closest("a, button") !== null) return
+  if (!(event.target instanceof Element) || event.target.closest("a, button") !== null) return
   if ((window.getSelection()?.toString() ?? "") !== "") return
-  event.currentTarget.querySelector("a")?.click()
+  const link = event.currentTarget.querySelector("a")
+  if (link === null) return
+  // A modified click opens the project in a new tab, as it would on the link itself.
+  if (event.metaKey || event.ctrlKey || event.shiftKey) window.open(link.href, "_blank", "noopener")
+  else link.click()
 }
 
 /** The issued score, or why there is none. A score of 0 is a score. */

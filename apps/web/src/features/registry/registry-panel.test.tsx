@@ -232,6 +232,22 @@ describe("RegistryPanel rows", () => {
     expect(opened).toHaveBeenCalledOnce()
   })
 
+  it("opens a project in a new tab on a modified click anywhere on its row", async () => {
+    const user = userEvent.setup()
+    const open = vi.fn()
+    vi.stubGlobal("open", open)
+    renderPanel()
+    const link = within(rowOf(3)).getByRole("link", { name: "#3" })
+    const opened = vi.fn((event: Event) => event.preventDefault())
+    link.addEventListener("click", opened)
+
+    await user.keyboard("{Control>}")
+    await user.click(within(rowOf(3)).getByText("2026"))
+    await user.keyboard("{/Control}")
+    expect(open).toHaveBeenCalledWith((link as HTMLAnchorElement).href, "_blank", "noopener")
+    expect(opened).not.toHaveBeenCalled()
+  })
+
   it("shows the issued score, credits and state of a project", () => {
     renderPanel()
     const cells = within(rowOf(3)).getAllByRole("cell")
@@ -403,24 +419,58 @@ describe("RegistryPanel pagination", () => {
     await vi.waitFor(() => expect(updates.at(-1)?.searchParams.get("page")).toBe("2"))
   })
 
-  it("scrolls to the project named in the hash when the registry opens", () => {
-    const scrollIntoView = vi.fn()
-    // jsdom has no scrollIntoView.
-    HTMLElement.prototype.scrollIntoView = scrollIntoView
-    // jsdom lays nothing out; treat table rows as the copy on screen.
-    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
-      return { length: this.tagName === "TR" ? 1 : 0 } as DOMRectList
+  describe("returning to the project in the hash", () => {
+    let scrollIntoView: ReturnType<typeof vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>>
+
+    beforeEach(() => {
+      scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
+      // jsdom has no scrollIntoView and lays nothing out; treat the copy in the open layout as on screen.
+      HTMLElement.prototype.scrollIntoView = scrollIntoView
     })
-    window.location.hash = "#project-7"
-    try {
-      renderPanel("?network=anvil&page=2")
-      expect(scrollIntoView).toHaveBeenCalledOnce()
-      expect(scrollIntoView.mock.contexts[0]).toBe(rowOf(7))
-    } finally {
-      window.location.hash = ""
+
+    afterEach(() => {
+      window.history.replaceState(null, "", "/")
       vi.restoreAllMocks()
       Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    })
+
+    function onScreen(tagName: "TR" | "LI") {
+      vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+        return { length: this.tagName === tagName ? 1 : 0 } as DOMRectList
+      })
     }
+
+    it("scrolls to the row and drops the hash", async () => {
+      onScreen("TR")
+      window.location.hash = "#project-7"
+      renderPanel("?network=anvil&page=2")
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      expect(scrollIntoView.mock.contexts[0]).toBe(rowOf(7))
+      expect(window.location.hash).toBe("")
+    })
+
+    it("opens the page that holds the project when the page in the URL does not", async () => {
+      // Opened from desktop page 2 (rows 6 to 10), back on a phone: row 9 is on page 3 of three rows.
+      mockViewport(false)
+      onScreen("LI")
+      const updates: UrlUpdateEvent[] = []
+      window.location.hash = "#project-9"
+      renderPanel("?network=anvil&page=2", (event) => updates.push(event))
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      expect(footer("7 to 9 of 12 projects")).toBeInTheDocument()
+      expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("link", { name: "Project #9" }).closest("li"))
+      await vi.waitFor(() => expect(updates.at(-1)?.searchParams.get("page")).toBe("3"))
+      expect(updates.at(-1)?.options.history).toBe("replace")
+    })
+
+    it("stays on the page in the URL when the project is filtered out", async () => {
+      onScreen("TR")
+      window.location.hash = "#project-12"
+      renderPanel("?network=anvil&state=ISSUED&page=2")
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+      expect(footer("6 to 10 of 10 projects")).toBeInTheDocument()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    })
   })
 
   it("keeps digits only in the search box", async () => {
@@ -430,6 +480,13 @@ describe("RegistryPanel pagination", () => {
     await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "a1b")
     expect(screen.getByRole("textbox", { name: "Find project ID" })).toHaveValue("1")
     expect(updates.at(-1)?.searchParams.get("q")).toBe("1")
+  })
+
+  it("keeps the page when a stripped letter leaves the search unchanged", async () => {
+    const user = userEvent.setup()
+    renderPanel("?network=anvil&page=2")
+    await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "a")
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
   })
 })
 
