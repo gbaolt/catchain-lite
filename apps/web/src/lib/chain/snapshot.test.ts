@@ -17,6 +17,7 @@ import {
   E2,
   HEAD,
   K1,
+  K2,
   K3,
   blockHash,
   chainAt,
@@ -131,8 +132,7 @@ describe("project records", () => {
     const s = await readFull()
     assert.deepEqual(selectProject(s, b(3))!.assignments.map((a) => a.certifier), [K1, K3])
     assert.equal(selectProject(s, b(3))!.certifier, K3)
-    // Project 4 logged K2 once, but projects(4) now names K3.
-    assert.equal(selectProject(s, b(4))!.certifier, K3)
+    assert.equal(selectProject(s, b(4))!.certifier, K2)
     assert.equal(selectProject(s, b(4))!.issuance, null)
   })
 
@@ -195,14 +195,29 @@ describe("replay", () => {
     assert.equal(s.totals.projects, 3)
   })
 
-  for (const [event, id] of [["CreditsIssued", b(1)], ["Retired", b(5)], ["ProjectValidated", b(2)], ["Revoked", b(3)]] as const) {
-    it(`fails when a ${event} log for project ${id} is missing`, async () => {
+  for (const [event, id, block] of [
+    ["CreditsIssued", b(1), 106],
+    ["Retired", b(5), 120],
+    ["ProjectValidated", b(2), 103],
+    ["Revoked", b(3), 114],
+    ["MonitoringReported", b(3), 112],
+    ["ProjectValidated", b(3), 111],
+    ["CertifierAssigned", b(3), 109],
+  ] as const) {
+    it(`fails when the ${event} log of project ${id} at block ${block} is missing`, async () => {
       const chain = fullChain()
-      const drop = HISTORY.findIndex((e) => e.event === event && e.args.id === id)
+      const drop = HISTORY.findIndex((e) => e.event === event && e.args.id === id && e.block === block)
+      assert.ok(drop >= 0)
       chain.logs = chain.logs.filter((_, i) => i !== drop)
       await assert.rejects(readFull(chain), isSnapshotError("incomplete"))
     })
   }
+
+  it("fails when projects(id) names a certifier no event assigned", async () => {
+    const chain = fullChain()
+    chain.onChain = new Map([...chain.onChain].map(([id, p]) => [id, id === b(4) ? { ...p, certifier: K3 } : p]))
+    await assert.rejects(readFull(chain), isSnapshotError("incomplete"))
+  })
 
   it("fails when logs and next_id disagree", async () => {
     const chain = fullChain()

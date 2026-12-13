@@ -79,7 +79,7 @@ export const HISTORY: Entry[] = [
   r(112, 1, "MonitoringReported", { id: b(3), on_time: false, disclosed: b(3), r_hash: ZERO_HASH }),
   r(113, 1, "Verified", { id: b(3), certifier: K3, verified_t: b(200), criteria_packed: packCriteria(CRITERIA_P3), v_hash: doc("verify-3") }),
   r(114, 1, "Revoked", { id: b(3), burned: b(0), from_buffer: b(0), reason: doc("fraud-3") }),
-  // Project 4: on-chain certifier differs from its only CertifierAssigned event.
+  // Project 4: assigned and waiting for validation.
   r(115, 1, "ProjectRegistered", { id: b(4), entity: E1, year: b(2028), expected_t: b(300), pdd_hash: doc("pdd-4") }),
   r(116, 1, "CertifierAssigned", { id: b(4), certifier: K2 }),
   // Project 5: issued and retired by two holders.
@@ -96,9 +96,6 @@ export const HISTORY: Entry[] = [
   { block: 123, tx: 1, address: STRANGER, abi: registryAbi as Abi, event: "Revoked", args: { id: b(9), burned: b(999), from_buffer: b(1), reason: doc("x") } },
 ]
 
-/** Project 4's certifier changed on chain without a CertifierAssigned event. */
-const SILENT_REASSIGNMENT = new Map<bigint, Address>([[BigInt(4), K3]])
-
 /** Contract state the entries leave behind, as projects(id) and CarbonCredit counters report it. */
 export function deriveOnChain(entries: Entry[]): Map<bigint, OnChainProject> {
   const out = new Map<bigint, OnChainProject>()
@@ -111,7 +108,7 @@ export function deriveOnChain(entries: Entry[]): Map<bigint, OnChainProject> {
     if (e.event === "ProjectRegistered") {
       out.set(id, {
         state: 1,
-        certifier: SILENT_REASSIGNMENT.get(id) ?? ZERO,
+        certifier: ZERO,
         pddHash: a.pdd_hash,
         vHash: ZERO_HASH,
         rHash: ZERO_HASH,
@@ -127,7 +124,7 @@ export function deriveOnChain(entries: Entry[]): Map<bigint, OnChainProject> {
     }
     const p = out.get(id)!
     if (e.event === "CertifierAssigned") {
-      p.certifier = SILENT_REASSIGNMENT.get(id) ?? a.certifier
+      p.certifier = a.certifier
       if (p.state === 1) p.state = 2
     }
     if (e.event === "ProjectValidated") Object.assign(p, { vHash: a.v_hash, state: a.ok ? 3 : 4 })

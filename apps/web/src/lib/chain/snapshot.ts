@@ -360,7 +360,21 @@ function applyProjectEvent(
 }
 
 const ZERO_HASH: Hex = `0x${"0".repeat(64)}`
-const AFTER_VALIDATION: readonly ProjectState[] = ["VALIDATED", "REPORTED", "VERIFIED", "ISSUED"]
+/**
+ * How far along the happy path each state is. REVOKED is reachable only from
+ * VERIFIED or ISSUED (Registry.vy:410), so it implies every record up to
+ * verification. REJECTED leaves the path after assignment.
+ */
+const STAGE: Record<ProjectState, number> = {
+  REGISTERED: 0,
+  ASSIGNED: 1,
+  REJECTED: 1,
+  VALIDATED: 2,
+  REPORTED: 3,
+  VERIFIED: 4,
+  REVOKED: 4,
+  ISSUED: 5,
+}
 
 /** Throws "incomplete" when the folded events disagree with contract state at the head. */
 function reconcile(p: ProjectRecord, chain: OnChainProject) {
@@ -377,14 +391,15 @@ function reconcile(p: ProjectRecord, chain: OnChainProject) {
     ["minted", p.issuance?.gross ?? zero, chain.minted],
     ["retired", p.retired, chain.retired],
     ["revoked", p.revocation ? p.revocation.burned + p.revocation.fromBuffer : zero, chain.revoked],
-    [
-      "state",
-      true,
-      (p.state === "REGISTERED" || p.assignments.length > 0) &&
-        (p.state !== "REJECTED" || p.validation?.ok === false) &&
-        (!AFTER_VALIDATION.includes(p.state) || p.validation?.ok === true) &&
-        (p.state === "REVOKED") === (p.revocation !== null),
-    ],
+    // Every assignment, reassignment included, logs CertifierAssigned (Registry.vy:270).
+    ["certifier", p.assignments.at(-1)?.certifier ?? zeroAddress, chain.certifier],
+    ["assignment", STAGE[p.state] >= 1, p.assignments.length > 0],
+    ["rejection", p.state === "REJECTED", p.validation?.ok === false],
+    ["validation", STAGE[p.state] >= 2, p.validation?.ok === true],
+    ["monitoring", STAGE[p.state] >= 3, p.monitoring !== null],
+    ["verification", STAGE[p.state] >= 4, p.verification !== null],
+    ["issuance", p.state === "ISSUED" || (p.state === "REVOKED" && p.issuance !== null), p.issuance !== null],
+    ["revocation", p.state === "REVOKED", p.revocation !== null],
   ]
   for (const [field, fromEvents, fromChain] of checks) {
     if (typeof fromEvents === "string" && typeof fromChain === "string") {
