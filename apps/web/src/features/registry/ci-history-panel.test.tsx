@@ -33,7 +33,6 @@ function renderPanel(searchParams = "?tab=ci-history&network=anvil") {
 
 const recordsTable = () => screen.getByRole("table", { name: "Issuance records" })
 const bodyRows = () => within(recordsTable()).getAllByRole("row").slice(1)
-const digits = (text: string | null) => (text ?? "").replace(/\D/g, "")
 
 beforeEach(() => {
   query.current = loaded(history())
