@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { compareDigest, type DigestKind, type DigestReference } from "@/lib/chain"
 
-export const DOCUMENT_LABELS: Record<DigestKind, string> = {
+const DOCUMENT_LABELS: Record<DigestKind, string> = {
   registration: "Project design document",
   validation: "Validation report",
   monitoring: "Monitoring report",
@@ -76,9 +76,11 @@ export function DocumentCheck({ references }: DocumentCheckProps) {
       <Field>
         <FieldLabel htmlFor="document-kind">Recorded document</FieldLabel>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Select
+          <Select<DigestKind>
             value={selected.kind}
-            onValueChange={(value) => choose(value as DigestKind)}
+            onValueChange={(value) => {
+              if (value !== null) choose(value)
+            }}
             items={recorded.map((r) => ({ value: r.kind, label: DOCUMENT_LABELS[r.kind] }))}
           >
             <SelectTrigger id="document-kind" className="w-56 max-w-full">

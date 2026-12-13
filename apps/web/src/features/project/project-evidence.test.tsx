@@ -185,7 +185,7 @@ describe("ProjectEvidence record", () => {
   it("orders the timeline newest first with block and transaction references", () => {
     renderPage("9")
     const items = within(screen.getByRole("region", { name: "Project timeline" })).getAllByRole("listitem")
-    expect(items.map((li) => li.querySelector(".font-medium")?.textContent)).toEqual([
+    expect(items.map((li) => within(li).getByRole("heading", { level: 3 }).textContent)).toEqual([
       "Credits issued",
       "Verification completed",
       "Monitoring report submitted",

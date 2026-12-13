@@ -232,9 +232,9 @@ function Timeline({ events }: { events: ProjectEvent[] }) {
               )}
             />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className={cn("text-sm font-medium", entry.tone === "destructive" && "text-destructive")}>
+              <h3 className={cn("text-sm font-medium", entry.tone === "destructive" && "text-destructive")}>
                 {entry.title}
-              </span>
+              </h3>
               {entry.detail === null ? null : (
                 <span className="text-xs text-muted-foreground tabular-nums">{entry.detail}</span>
               )}
