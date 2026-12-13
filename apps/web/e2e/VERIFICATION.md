@@ -34,7 +34,7 @@ The run was on 2026-12-14 and stacks on `dashboard/registry-history` at `f7cef24
 | Start block (head before deploy) | 0 |
 | Deploy block (`deployBlock`) | 1 |
 | End block | 105 |
-| End block hash, this run | `0xca49b3e11f3cc3db28455433b7917d5517a4fe9a21859536f6555b5de612fdde` |
+| End block hash, this run | `0xf564ef28bd6fd66c1aca61b28b20eef5f540807886114522d316733ee54f7c37` |
 
 The dashboard reads the same range. The heading shows "Reconciliation · Block 105".
 

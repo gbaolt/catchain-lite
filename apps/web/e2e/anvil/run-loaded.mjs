@@ -37,13 +37,32 @@ function portInUse(port) {
   })
 }
 
+// The child running now, so a signal can stop it before files are restored.
+let active = null
+
+/** Stops a child and everything it started: pnpm on Windows runs under a cmd shell. */
+function stopTree(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" })
+  else child.kill("SIGTERM")
+}
+
 // pnpm is a .cmd shim on Windows, which only a shell can start. Its arguments here hold no paths,
 // so the shell's unquoted join is safe; uv and anvil are executables and get their arguments as-is.
+// Async, so signal handlers run while the child works.
 function run(command, args, options = {}) {
   console.log(`\n$ ${command} ${args.join(" ")}`)
   const shell = command === "pnpm" && process.platform === "win32"
-  const result = spawnSync(command, args, { stdio: "inherit", shell, ...options })
-  if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}`)
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { stdio: "inherit", shell, ...options })
+    active = child
+    child.once("error", (error) => ((active = null), fail(error)))
+    child.once("exit", (code, signal) => {
+      active = null
+      if (code === 0) done()
+      else fail(new Error(`${command} exited with ${code ?? signal}`))
+    })
+  })
 }
 
 async function waitForRpc(deadline = Date.now() + 20_000) {
@@ -79,10 +98,12 @@ async function main() {
   const restore = () => {
     if (restored) return true
     restored = true
+    // Stop the running step first, so it cannot rewrite a file after it is restored.
     const steps = [
+      ["stop the running step", () => active && stopTree(active)],
       ...saved.map(([path, bytes]) => [`restore ${path}`, () => writeFileSync(path, bytes)]),
       [`remove ${DEPLOYMENT}`, () => rmSync(DEPLOYMENT, { force: true })],
-      ["stop Anvil", () => anvil.kill()],
+      ["stop Anvil", () => stopTree(anvil)],
     ]
     const failed = []
     for (const [name, step] of steps) {
@@ -104,9 +125,9 @@ async function main() {
   try {
     await waitForRpc()
     rmSync(EVIDENCE, { force: true })
-    run("uv", ["run", "--package", "catchain-chain", "python", "apps/web/e2e/anvil/seed_lifecycle.py", "--rpc", RPC, "--deployment", DEPLOYMENT, "--evidence", EVIDENCE], { cwd: ROOT })
-    run("uv", ["run", "--package", "catchain-chain", "python", "packages/contracts/sync_abi.py"], { cwd: ROOT })
-    run("pnpm", ["exec", "playwright", "test", "--workers=2", "--retries=0", ...process.argv.slice(2)], {
+    await run("uv", ["run", "--package", "catchain-chain", "python", "apps/web/e2e/anvil/seed_lifecycle.py", "--rpc", RPC, "--deployment", DEPLOYMENT, "--evidence", EVIDENCE], { cwd: ROOT })
+    await run("uv", ["run", "--package", "catchain-chain", "python", "packages/contracts/sync_abi.py"], { cwd: ROOT })
+    await run("pnpm", ["exec", "playwright", "test", "--workers=2", "--retries=0", ...process.argv.slice(2)], {
       cwd: WEB,
       env: { ...process.env, CATCHAIN_EVIDENCE: EVIDENCE },
     })
@@ -119,4 +140,8 @@ async function main() {
   process.exit(exitCode)
 }
 
-main()
+// Preflight refusals (a busy port, an existing deployment file) happen before anything changes.
+main().catch((error) => {
+  console.error(error.message)
+  process.exit(1)
+})

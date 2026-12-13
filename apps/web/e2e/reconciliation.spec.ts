@@ -190,17 +190,28 @@ test("the PDF check hashes the file in the browser and matches the registered PD
   const pdd = Buffer.from(`pdd-${labelPrefix}-${k}`)
   const other = Buffer.from("not the pdd")
   const fileMarks = [pdd, other].flatMap((bytes) => [bytes.toString("latin1"), bytes.toString("base64"), bytes.toString("hex")])
-  // Every request after the page loads must be a body-less GET or a JSON-RPC read that carries
-  // neither file in any encoding. A file sent anywhere, however encoded, fails the test.
+  // After the page loads, the only allowed requests are JSON-RPC reads to the node and body-less
+  // same-origin GETs (Next chunks and prefetches). None may carry either file in any encoding,
+  // checked on the raw and the URL-decoded request.
   const leaks: string[] = []
   let watching = false
+  const decode = (text: string) => {
+    try {
+      return decodeURIComponent(text.replace(/\+/g, " "))
+    } catch {
+      return text
+    }
+  }
   page.on("request", (request) => {
     if (!watching) return
+    const url = request.url()
     const body = request.postData() ?? ""
-    const rpc = request.url().startsWith("http://127.0.0.1:8545") && body.includes('"jsonrpc"')
-    const plainGet = (request.method() === "GET" || request.method() === "HEAD") && body === ""
-    if (!(rpc || plainGet) || fileMarks.some((mark) => request.url().includes(mark) || body.includes(mark))) {
-      leaks.push(`${request.method()} ${request.url()}`)
+    const rpc = url.startsWith("http://127.0.0.1:8545") && request.method() === "POST" && body.includes('"jsonrpc"')
+    const sameOriginGet =
+      new URL(url).origin === new URL(page.url()).origin && (request.method() === "GET" || request.method() === "HEAD") && body === ""
+    const texts = [url, body, decode(url), decode(body)]
+    if (!(rpc || sameOriginGet) || fileMarks.some((mark) => texts.some((text) => text.includes(mark)))) {
+      leaks.push(`${request.method()} ${url}`)
     }
   })
 
