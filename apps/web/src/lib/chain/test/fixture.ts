@@ -208,11 +208,13 @@ export type FakeOptions = {
 
 /** In-memory ChainReader. `chain` can be swapped mid-test to simulate a reset or reorg. */
 export function fakeReader(state: { chain: FakeChain }, options: FakeOptions = {}) {
-  const calls: { getLogs: string[]; readProjects: bigint[][]; getBlock: (bigint | "latest")[] } = {
-    getLogs: [],
-    readProjects: [],
-    getBlock: [],
-  }
+  const calls: {
+    getLogs: string[]
+    readProjects: bigint[][]
+    getBlock: (bigint | "latest")[]
+    /** Block number of every readNextId and readProjects call. */
+    stateBlocks: bigint[]
+  } = { getLogs: [], readProjects: [], getBlock: [], stateBlocks: [] }
   let headRead = false
   const reader: ChainReader = {
     async getChainId() {
@@ -236,10 +238,12 @@ export function fakeReader(state: { chain: FakeChain }, options: FakeOptions = {
       const rows = state.chain.logs.filter((l) => l.blockNumber! >= from - pad && l.blockNumber! <= to + pad)
       return options.reverse ? rows.reverse() : rows
     },
-    async readNextId() {
+    async readNextId(blockNumber) {
+      calls.stateBlocks.push(blockNumber)
       return state.chain.nextId
     },
-    async readProjects(ids) {
+    async readProjects(ids, blockNumber) {
+      calls.stateBlocks.push(blockNumber)
       calls.readProjects.push([...ids])
       return ids.map((id) => {
         const p = state.chain.onChain.get(id)

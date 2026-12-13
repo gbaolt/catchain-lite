@@ -12,7 +12,6 @@ export {
 export { CRITERIA, decodeCriteria, formatBps, type Criterion, type CriterionKey } from "./criteria"
 export { compareDigest, digestReferences, sha256, type DigestKind, type DigestMatch, type DigestReference } from "./digest"
 export type { CertifiedEvent, ChainEvent, ChainEventName, LogRef, ProjectEvent } from "./events"
-export { snapshotQueryOptions, useRegistrySnapshot } from "./query"
 export { PROJECT_SORTS, selectProject, selectProjectEvents, selectProjects, type ProjectSort } from "./selectors"
 export {
   PROJECT_STATES,

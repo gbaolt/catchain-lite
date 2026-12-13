@@ -39,8 +39,11 @@ def compile_abi(name: str) -> list:
         cwd=CHAIN,
         capture_output=True,
         text=True,
-        check=True,
+        encoding="utf-8",
     )
+    if out.returncode != 0:
+        sys.stderr.write(out.stderr)
+        sys.exit(f"vyper failed on {name}.vy")
     return json.loads(out.stdout)
 
 
@@ -52,7 +55,7 @@ def main() -> None:
         parts.append(f"\nexport const {export} = {abi} as const\n")
     (OUT / "abi.ts").write_text("".join(parts), encoding="utf-8", newline="\n")
 
-    raw = [json.loads(p.read_text()) for p in sorted((CHAIN / "deployments").glob("*.json"))]
+    raw = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((CHAIN / "deployments").glob("*.json"))]
     body = json.dumps(raw, indent=2)
     (OUT / "deployments.ts").write_text(
         f"{HEADER}\nexport const rawDeployments: readonly unknown[] = {body}\n",

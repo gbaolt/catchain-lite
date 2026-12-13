@@ -144,6 +144,7 @@ describe("project records", () => {
     const { reader, calls } = fakeReader({ chain: fullChain() })
     await readSnapshot(reader, deployment, null, { chunkSize: b(7), batchSize: 2 })
     assert.deepEqual(calls.readProjects, [[b(1), b(2)], [b(3), b(4)], [b(5)]])
+    assert.deepEqual(calls.stateBlocks, [b(HEAD), b(HEAD), b(HEAD), b(HEAD)])
   })
 })
 

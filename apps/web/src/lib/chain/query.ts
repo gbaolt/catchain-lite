@@ -2,7 +2,7 @@
 
 import { queryOptions, useQuery } from "@tanstack/react-query"
 
-import { getReadTarget, type ReadChainId } from "./chains"
+import { getReadTarget, type ReadChainId, type ReadTarget } from "./chains"
 import { readSnapshotWithRebuild, SnapshotError, type Snapshot } from "./snapshot"
 import { createViemReader } from "./viem-reader"
 
@@ -13,8 +13,7 @@ const POLL_MS = 12_000
  * under its own key and is never shown for another. Switching networks also
  * aborts the old read through the query signal.
  */
-export function snapshotQueryOptions(chainId: ReadChainId) {
-  const target = getReadTarget(chainId)
+export function snapshotQueryOptions(chainId: ReadChainId, target: ReadTarget = getReadTarget(chainId)) {
   const deploymentKey = target.status === "ready" ? target.deployment.key : null
   const queryKey = ["registry-snapshot", chainId, deploymentKey] as const
   return queryOptions({
@@ -37,6 +36,6 @@ export function snapshotQueryOptions(chainId: ReadChainId) {
 /** Snapshot of the selected read chain plus why it is unavailable, if it is. */
 export function useRegistrySnapshot(chainId: ReadChainId) {
   const target = getReadTarget(chainId)
-  const query = useQuery(snapshotQueryOptions(chainId))
+  const query = useQuery(snapshotQueryOptions(chainId, target))
   return { target, ...query }
 }

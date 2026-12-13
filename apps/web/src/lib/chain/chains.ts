@@ -114,5 +114,5 @@ export function getReadTarget(chainId: ReadChainId): ReadTarget {
 
 /** Chains with both an RPC URL and a valid deployment, in READ_CHAINS order. */
 export function configuredReadChains(): ReadChainId[] {
-  return READ_CHAINS.map((c) => c.id).filter((id) => getReadTarget(id).status === "ready")
+  return READ_CHAINS.map((c) => c.id).filter((id) => Boolean(RPC_URLS[id]) && findDeployment(id) !== null)
 }

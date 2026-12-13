@@ -108,7 +108,8 @@ type Contracts = { registry: Address; carbonCredit: Address }
  */
 export function decodeChainEvent(log: RawLog, contracts: Contracts): ChainEvent | null {
   const ref = refOf(log)
-  if (!ref) return null
+  // Pending and anonymous logs carry nothing this reader decodes.
+  if (!ref || log.topics.length === 0) return null
   if (isAddressEqual(log.address, contracts.registry)) return decodeRegistry(log, ref)
   if (isAddressEqual(log.address, contracts.carbonCredit)) return decodeCredit(log, ref)
   return null

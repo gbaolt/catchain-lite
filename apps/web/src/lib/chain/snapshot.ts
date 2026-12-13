@@ -8,7 +8,6 @@ import {
   decodeChainEvent,
   logKey,
   type CertifiedEvent,
-  type CertifierAssignedEvent,
   type ChainEvent,
   type ChainEventName,
   type LogRef,
@@ -168,27 +167,28 @@ export async function readEvents(
   options: ReadOptions = {},
 ): Promise<ChainEvent[]> {
   const out: ChainEvent[] = []
-  const pending: [bigint, bigint][] = []
   const chunk = options.chunkSize ?? DEFAULT_CHUNK
+  if (chunk <= BigInt(0)) throw new RangeError("chunkSize must be positive")
   for (let start = fromBlock; start <= toBlock; start += chunk) {
     const end = start + chunk - BigInt(1)
-    pending.push([start, end < toBlock ? end : toBlock])
-  }
-  while (pending.length > 0) {
-    throwIfAborted(options.signal)
-    const [from, to] = pending.shift()!
-    let logs: RawLog[]
-    try {
-      logs = await reader.getLogs(from, to)
-    } catch (error) {
-      if (from === to) throw error
-      const mid = from + (to - from) / BigInt(2)
-      pending.unshift([from, mid], [mid + BigInt(1), to])
-      continue
-    }
-    for (const log of logs) {
-      const event = decodeChainEvent(log, deployment)
-      if (event && event.ref.blockNumber >= from && event.ref.blockNumber <= to) out.push(event)
+    // Stack of ranges still to read inside this chunk; a failed range is split in half.
+    const stack: [bigint, bigint][] = [[start, end < toBlock ? end : toBlock]]
+    while (stack.length > 0) {
+      throwIfAborted(options.signal)
+      const [from, to] = stack.pop()!
+      let logs: RawLog[]
+      try {
+        logs = await reader.getLogs(from, to)
+      } catch (error) {
+        if (from === to) throw error
+        const mid = from + (to - from) / BigInt(2)
+        stack.push([mid + BigInt(1), to], [from, mid])
+        continue
+      }
+      for (const log of logs) {
+        const event = decodeChainEvent(log, deployment)
+        if (event && event.ref.blockNumber >= from && event.ref.blockNumber <= to) out.push(event)
+      }
     }
   }
   return out
@@ -217,10 +217,6 @@ export function mergeEvents(...batches: readonly (readonly ChainEvent[])[]): Cha
 
 function emptyCounts<K extends string>(keys: readonly K[]): Record<K, number> {
   return Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>
-}
-
-function eventProjectId(event: ProjectEvent): bigint {
-  return event.args.id
 }
 
 /** Pure: folds ordered events and head-block project state into a snapshot. */
@@ -277,9 +273,9 @@ export function buildSnapshot(input: {
       totals.projects += 1
       continue
     }
-    const project = projects.get(eventProjectId(event))
+    const project = projects.get(event.args.id)
     if (!project) {
-      throw new SnapshotError("incomplete", `${event.name} for unregistered project ${eventProjectId(event)}`)
+      throw new SnapshotError("incomplete", `${event.name} for unregistered project ${event.args.id}`)
     }
     applyProjectEvent(project, event, totals)
   }
@@ -311,7 +307,7 @@ function applyProjectEvent(
 ) {
   switch (event.name) {
     case "CertifierAssigned":
-      project.assignments.push(assignmentOf(event))
+      project.assignments.push({ certifier: event.args.certifier, ref: event.ref })
       return
     case "ProjectValidated":
       project.validation = { ok: event.args.ok, vHash: event.args.vHash, ref: event.ref }
@@ -398,10 +394,6 @@ function reconcile(p: ProjectRecord, chain: OnChainProject) {
   }
 }
 
-function assignmentOf(event: CertifierAssignedEvent) {
-  return { certifier: event.args.certifier, ref: event.ref }
-}
-
 async function readOnChain(
   reader: ChainReader,
   ids: readonly bigint[],
@@ -409,6 +401,7 @@ async function readOnChain(
   options: ReadOptions,
 ): Promise<Map<bigint, OnChainProject>> {
   const size = options.batchSize ?? DEFAULT_BATCH
+  if (size <= 0) throw new RangeError("batchSize must be positive")
   const out = new Map<bigint, OnChainProject>()
   for (let i = 0; i < ids.length; i += size) {
     throwIfAborted(options.signal)
@@ -436,6 +429,7 @@ export async function readSnapshot(
   previous?: Snapshot | null,
   options: ReadOptions = {},
 ): Promise<Snapshot> {
+  throwIfAborted(options.signal)
   const chainId = await reader.getChainId()
   if (chainId !== deployment.chainId) {
     throw new SnapshotError("wrong-chain", `RPC serves chain ${chainId}, expected ${deployment.chainId}`)
@@ -451,6 +445,7 @@ export async function readSnapshot(
   if (previous && previous.deployment.key === deployment.key && previous.head.number <= head.number) {
     const prevHead = await reader.getBlock(previous.head.number)
     if (prevHead?.hash === previous.head.hash) {
+      throwIfAborted(options.signal)
       if (previous.head.hash === head.hash) return previous
       base = previous.events
       from = previous.head.number + BigInt(1)
@@ -464,6 +459,7 @@ export async function readSnapshot(
   }
   const ids = events.filter((e) => e.name === "ProjectRegistered").map((e) => e.args.id)
 
+  throwIfAborted(options.signal)
   const nextId = await reader.readNextId(head.number)
   if (nextId - BigInt(1) !== BigInt(ids.length)) {
     throw new SnapshotError("incomplete", `Read ${ids.length} registrations, Registry has ${nextId - BigInt(1)}`)
