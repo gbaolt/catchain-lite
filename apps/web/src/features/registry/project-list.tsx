@@ -176,20 +176,24 @@ function currentPageSize() {
 
 function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
   const [{ from }, setQuery] = useDashboardQuery()
+  // A project returned to by "Back to registry" or browser Back. Its row in the URL was right when it
+  // was opened, but a poll since can move it, so place the page by the project itself.
+  const returnTo = useHashTarget("project")
+  const returnRow = returnTo === null ? -1 : rows.findIndex((project) => project.id.toString() === returnTo)
   // React can mount with the server snapshot during a client navigation. The rows only render in the
   // browser, after the snapshot loads, so both snapshots read the real width.
   const pageSize = useSyncExternalStore(subscribeToWidth, currentPageSize, currentPageSize)
   const pageCount = Math.ceil(rows.length / pageSize)
   // The page that holds the row in the URL, at this width. A row past the end, from an old link or a
   // shorter list, shows the last page.
-  const anchor = Math.min(from, rows.length) - 1
+  const anchor = returnRow >= 0 ? returnRow : Math.min(from, rows.length) - 1
   const current = Math.floor(anchor / pageSize) + 1
   const first = (current - 1) * pageSize
   const visible = rows.slice(first, first + pageSize)
   const goTo = (page: number) => void setQuery({ from: page === 1 ? null : (page - 1) * pageSize + 1 })
 
-  useKeepRowOnScreen(rows[anchor], pageSize)
-  useScrollToReturnedRow(visible)
+  useKeepRowOnScreen(rows[anchor]?.id, pageSize)
+  useScrollToReturnedRow(returnTo, returnRow)
 
   return (
     <>
@@ -224,42 +228,48 @@ function shownRow(id: bigint | string) {
 /**
  * Crossing the breakpoint keeps the row in the URL on the page, since the page is worked out from it.
  * The stacked cards are taller than table rows, so it can still move below the fold: scroll it back.
+ * The row is looked up when the frame runs, so a poll in between cannot cancel the scroll.
  */
-function useKeepRowOnScreen(anchor: ProjectRecord | undefined, pageSize: number) {
+function useKeepRowOnScreen(anchorId: bigint | undefined, pageSize: number) {
+  const anchor = useRef(anchorId)
+  useEffect(() => {
+    anchor.current = anchorId
+  })
   const previous = useRef(pageSize)
   useEffect(() => {
     if (previous.current === pageSize) return
     previous.current = pageSize
-    if (anchor === undefined) return
     const frame = requestAnimationFrame(() => {
-      const row = shownRow(anchor.id)
+      const row = anchor.current === undefined ? undefined : shownRow(anchor.current)
       const box = row?.getBoundingClientRect()
       if (box !== undefined && (box.top < 0 || box.bottom > window.innerHeight)) {
         row?.scrollIntoView({ block: "nearest" })
       }
     })
     return () => cancelAnimationFrame(frame)
-  }, [anchor, pageSize])
+  }, [pageSize])
 }
 
 /**
- * "Back to registry", and browser Back from a project opened here, name the project's row in the
- * hash; the URL already starts the list from that row. Scroll to it once laid out, then drop the
- * hash so paging on or switching tabs does not jump back to it.
+ * Once the returned project's page is laid out, scroll to its row. Then drop the hash, so paging on
+ * or switching tabs does not jump back to it, and save the project's current row in the same write.
+ * A project no longer in the list keeps the row in the URL.
  */
-function useScrollToReturnedRow(visible: ProjectRecord[]) {
-  const id = useHashTarget("project")
-  const shownIds = visible.map((project) => project.id.toString()).join(",")
+function useScrollToReturnedRow(id: string | null, row: number) {
   useEffect(() => {
     if (id === null) return
     const frame = requestAnimationFrame(() => {
       // Back may have brought another entry, whose hash is its own to handle.
       if (hashTarget("project") !== id) return
-      if (shownIds.split(",").includes(id)) shownRow(id)?.scrollIntoView({ block: "center" })
-      clearHash()
+      if (row === -1) {
+        clearHash()
+        return
+      }
+      shownRow(id)?.scrollIntoView({ block: "center" })
+      clearHash(row + 1)
     })
     return () => cancelAnimationFrame(frame)
-  }, [id, shownIds])
+  }, [id, row])
 }
 
 function ProjectTable({ rows, first }: { rows: ProjectRecord[]; first: number }) {
@@ -385,6 +395,7 @@ function ProjectCards({ rows, first }: { rows: ProjectRecord[]; first: number })
  * Clicks on controls inside the row and text selections are left alone.
  */
 function openRowLink(event: MouseEvent<HTMLTableRowElement>) {
+  if (event.defaultPrevented || event.altKey) return
   if (!(event.target instanceof Element) || event.target.closest("a, button") !== null) return
   if ((window.getSelection()?.toString() ?? "") !== "") return
   const link = event.currentTarget.querySelector("a")

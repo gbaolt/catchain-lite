@@ -232,6 +232,18 @@ describe("RegistryPanel rows", () => {
     expect(opened).toHaveBeenCalledOnce()
   })
 
+  it("leaves a row click alone when something already handled it", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    const link = within(rowOf(3)).getByRole("link", { name: "#3" })
+    const opened = vi.fn((event: Event) => event.preventDefault())
+    link.addEventListener("click", opened)
+    const cell = within(rowOf(3)).getByText("2026")
+    cell.addEventListener("click", (event) => event.preventDefault())
+    await user.click(cell)
+    expect(opened).not.toHaveBeenCalled()
+  })
+
   it("opens a project in a new tab on a modified click anywhere on its row", async () => {
     const user = userEvent.setup()
     const open = vi.fn()
@@ -472,6 +484,17 @@ describe("RegistryPanel pagination", () => {
       await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
       expect((scrollIntoView.mock.contexts[0] as HTMLElement).dataset.projectRow).toBe("10")
       expect(window.location.hash).toBe("")
+    })
+
+    it("places the page by the returned project when a poll moved it off its saved row, and saves its row", async () => {
+      onScreen("TR")
+      // Opened from row 5; project 8 is row 8 now.
+      window.history.replaceState(null, "", "/?network=anvil&from=5#project-8")
+      renderPanel("?network=anvil&from=5")
+      expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+      expect(scrollIntoView.mock.contexts[0]).toBe(rowOf(8))
+      expect(window.location.search).toBe("?network=anvil&from=8")
     })
 
     it("leaves the hash of another history entry alone when the reader moves on before the scroll", async () => {

@@ -16,11 +16,16 @@ function parseHash(hash: string, prefix: RowPrefix) {
 
 /**
  * Drops a handled hash, so paging on and returning to the tab does not jump to that row again.
- * A null state is what the App Router's history integration expects: it then updates its own URL
- * too, instead of writing the old one, hash included, back on its next commit.
+ * Given a row (counted from 1), the entry also starts the registry from it, in the same write.
+ * A null state is what the App Router's history integration expects: it then takes this URL as its
+ * own, and nuqs follows it, instead of writing the old one, hash included, back on its next commit.
  */
-export function clearHash() {
-  window.history.replaceState(null, "", window.location.pathname + window.location.search)
+export function clearHash(from?: number) {
+  const params = new URLSearchParams(window.location.search)
+  if (from === 1) params.delete("from")
+  else if (from !== undefined) params.set("from", from.toString())
+  const search = params.size > 0 ? `?${params.toString()}` : ""
+  window.history.replaceState(null, "", `${window.location.pathname}${search}`)
 }
 
 /**
