@@ -234,20 +234,16 @@ function useScrollToProjectHash(
   urlPage: number,
   setQuery: ReturnType<typeof useDashboardQuery>[1],
 ) {
-  // undefined until read on mount; null once handled or when the hash names no project.
-  const target = useRef<string | null | undefined>(undefined)
   // The page write in flight. nuqs writes the URL after a short throttle; dropping the hash before
   // then would replace the URL with the old page, and nuqs would sync back to it.
   const pageWrite = useRef<Promise<unknown>>(Promise.resolve())
   useEffect(() => {
-    if (target.current === undefined) {
-      target.current = hashTarget("project")
-    }
-    const id = target.current
+    // Read the live hash on every run: Back or a new link can replace it while work is pending,
+    // and only the project it names now may move the page or be scrolled to.
+    const id = hashTarget("project")
     if (id === null) return
     const index = rows.findIndex((project) => project.id.toString() === id)
     if (index === -1) {
-      target.current = null
       clearHash()
       return
     }
@@ -258,19 +254,19 @@ function useScrollToProjectHash(
       // Write in the next frame: on a client navigation this effect runs in the commit that brings the
       // new URL, before nuqs syncs to it, and that sync would discard a write made now.
       const frame = requestAnimationFrame(() => {
+        if (hashTarget("project") !== id) return
         pageWrite.current = setQuery({ page: page === 1 ? null : page }, { history: "replace" })
       })
       return () => cancelAnimationFrame(frame)
     }
     // Once the page is in the URL and the rows around it are laid out, scroll and drop the hash.
-    // The target stays pending until then; a refetch, resize or Back in between reruns this effect,
-    // which cancels this continuation and works from the new state.
+    // A refetch, resize or Back in between reruns this effect, which cancels this continuation and
+    // works from the new state.
     let cancelled = false
     let frame = 0
     void pageWrite.current.then(() => {
       if (cancelled) return
       frame = requestAnimationFrame(() => {
-        target.current = null
         // The reader may have left for another entry whose hash is not ours to drop.
         if (hashTarget("project") !== id) return
         Array.from(document.querySelectorAll<HTMLElement>(`[data-project-row="${id}"]`))

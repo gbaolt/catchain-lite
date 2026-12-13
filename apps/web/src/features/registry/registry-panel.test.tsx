@@ -496,6 +496,24 @@ describe("RegistryPanel pagination", () => {
       }
     })
 
+    it("does not move the page for a project whose hash was replaced before the write", async () => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] })
+      try {
+        mockViewport(false)
+        onScreen("LI")
+        const updates: UrlUpdateEvent[] = []
+        window.location.hash = "#project-10" // on phone page 4, but the URL says page 2
+        renderPanel("?network=anvil&page=2", (event) => updates.push(event))
+        window.location.hash = "#project-5" // Back to an entry that returns to project 5, on page 2
+        await act(async () => vi.advanceTimersToNextFrame())
+        await act(async () => vi.advanceTimersToNextFrame())
+        expect(updates.some((event) => event.searchParams.get("page") === "4")).toBe(false)
+        expect(footer("4 to 6 of 12 projects")).toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it("rewrites a page past the end, so a longer list later cannot move the reader off the project", async () => {
       // Opened from phone page 4 (rows 10 to 12), back at desktop width: row 12 is on page 3.
       onScreen("TR")
