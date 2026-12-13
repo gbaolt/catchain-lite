@@ -1,0 +1,35 @@
+{
+  "alpha": 5000,
+  "beta": 5000,
+  "objective": {
+    "completeness": 1270,
+    "crr": 3910,
+    "fulfillment": 2140,
+    "timeliness": 1640,
+    "transparency": 1040
+  },
+  "objective_array": [
+    3910,
+    1640,
+    2140,
+    1270,
+    1040
+  ],
+  "packed_hex": "0x138813880cb20636053c055a0992041004f6085c06680f46",
+  "packed_int": "478912164101254885702720180246764393455087775535073857350",
+  "scale_bps": 10000,
+  "subjective": {
+    "alignment": 1370,
+    "community": 1340,
+    "consistency": 1590,
+    "innovation": 2450,
+    "long_term": 3250
+  },
+  "subjective_array": [
+    2450,
+    1370,
+    1340,
+    1590,
+    3250
+  ]
+}

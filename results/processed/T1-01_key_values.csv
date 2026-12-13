@@ -1,0 +1,8 @@
+method,config_id,metric,value
+recompute,bau_rate,bau_rate,0.0113
+recompute,us_2050,emissions_2050_t,3530991.527793817
+recompute,us_2050,goal_2050_t,3240703.475523002
+recompute,us_2050,gap_2050_t,290288.05227081524
+recompute,us_crossing,first_crossing_year,none
+recompute,bau_2050,gap_2050_t,6022648.206969036
+us_sheet,us_crossing,first_crossing_year,2048

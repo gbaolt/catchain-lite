@@ -1,0 +1,7 @@
+Factor (settings per profile),"Low (base 4,771)","Reference (base 7,284)","High (base 9,295)"
+"α ∈ [0.3, 0.7] (4)",92,86,118
+Objective AHP weight ±20% (10),62,93,13
+Subjective AHP weight ±20% (10),0,0,0
+Objective criterion ±20% (10),391,391,391
+Subjective score ±20% (10),325,325,325
+COMP flips 0 ↔ 10000 (1),635,635,635

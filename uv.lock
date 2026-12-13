@@ -206,7 +206,7 @@ wheels = [
 [[package]]
 name = "catchain-analysis"
 version = "0.1.0"
-source = { virtual = "apps/analysis" }
+source = { editable = "apps/analysis" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy" },
@@ -225,18 +225,22 @@ requires-dist = [
 [[package]]
 name = "catchain-baseline"
 version = "0.1.0"
-source = { virtual = "apps/baseline" }
+source = { editable = "apps/baseline" }
 dependencies = [
     { name = "psycopg", extra = ["binary"] },
+    { name = "pytest" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "psycopg", extras = ["binary"], specifier = ">=3.2" }]
+requires-dist = [
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pytest", specifier = ">=8.0" },
+]
 
 [[package]]
 name = "catchain-chain"
 version = "0.1.0"
-source = { virtual = "apps/chain" }
+source = { editable = "apps/chain" }
 dependencies = [
     { name = "ape-alchemy" },
     { name = "ape-foundry" },

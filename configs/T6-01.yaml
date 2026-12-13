@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T6-01
+hypothesis: all
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/chain_experiments.py t6-01
+data: "workload_N10 (10 projects, 1 rejected)"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "3 fresh runs"
+metric: "event and state reconciliation; stage time"
+baseline: "Week 4 expected counts"
+network: anvil-31337

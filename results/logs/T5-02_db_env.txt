@@ -1,0 +1,22 @@
+run_date: 2026-12-10T15:39:41+00:00
+git_commit: a33a91b
+postgres: PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+pg.synchronous_commit: on
+pg.fsync: on
+pg.wal_sync_method: fdatasync
+pg.shared_buffers: 128MB
+dsn: user=app_user dbname=catchain host=localhost port=5432
+client: python 3.12.16, psycopg 3.3.10, libpq 180004
+os: Windows-11-10.0.26300-SP0
+cpu / ram_gb: 12th Gen Intel(R) Core(TM) i5-1240P / 31.7
+wsl kernel: 6.18.58.1-microsoft-standard-WSL2
+docker: 29.1.3
+method: app_user connection (autocommit off), one transaction per call; latency = perf_counter_ns from execute start to commit return; no warm-up; order publish_goal, register_project, validate, retire (250 each); assign_certifier and issuance setup untimed.
+
+function               n  median_ms    p95_ms    max_ms   mean_ms
+publish_goal         250      4.933    14.021    16.864     5.770
+register_project     250      4.610    13.584    18.318     5.356
+validate             250      3.662     8.067    15.809     4.496
+retire               250      3.731     5.677    15.323     4.121
+overall             1000      4.353     9.161    18.318     4.936
+H6 DB bar (median <= 20 ms): met (overall median 4.353 ms)

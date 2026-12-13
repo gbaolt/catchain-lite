@@ -1,0 +1,24 @@
+\begin{tabular}{lrrr}
+\toprule
+Case & Contracts & PostgreSQL & PostgreSQL + anchor \\
+\midrule
+T4-01 Unauthorised verification & blocked & blocked & blocked \\
+T4-02 Double issuance & blocked & blocked & blocked \\
+T4-03 Over-retire / buffer transfer & blocked & blocked & blocked \\
+T4-04 Lower a published goal & blocked & blocked & blocked \\
+T4-05 Out-of-range inputs & blocked & blocked & blocked \\
+T4-06 Conflict of interest & blocked & blocked & blocked \\
+T4-07 Replay & blocked & blocked & blocked \\
+T4-08 Leaked certifier key & not blocked & not blocked & not blocked \\
+T4-09 Undeclared collusion & not blocked & not blocked & not blocked \\
+T4-10 Deleted off-chain PDD & detected & detected & detected \\
+T4-11 Re-entrancy & blocked & blocked & blocked \\
+T4-12 Weights changed after issuance & blocked & blocked & blocked \\
+A1 Admin edits a goal (no log) & blocked & undetected & detected \\
+A2 Admin rewrites goal and log & blocked & undetected & detected \\
+\midrule
+Total blocked or detected (12 T4 cases) & 10 & 10 & 10 \\
+\midrule
+Total A1, A2 blocked or detected & 2 & 0 & 2 \\
+\bottomrule
+\end{tabular}

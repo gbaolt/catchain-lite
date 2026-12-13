@@ -1,0 +1,154 @@
+\begin{thebibliography}{10}
+\providecommand{\url}[1]{\texttt{#1}}
+\providecommand{\urlprefix}{URL }
+\providecommand{\doi}[1]{https://doi.org/#1}
+
+\bibitem{alsadawi2022oracle}
+Al~Sadawi, A., Hassan, M.S., Ndiaye, M.: On the integration of blockchain with
+  {IoT} and the role of oracle in the combined system: The full picture. IEEE
+  Access  \textbf{10},  92532--92558 (2022). \doi{10.1109/ACCESS.2022.3199007}
+
+\bibitem{atzei2017survey}
+Atzei, N., Bartoletti, M., Cimoli, T.: A survey of attacks on {Ethereum} smart
+  contracts ({SoK}). In: Principles of Security and Trust (POST 2017). LNCS,
+  vol. 10204, pp. 164--186. Springer (2017). \doi{10.1007/978-3-662-54455-6_8}
+
+\bibitem{badgley2022buffer}
+Badgley, G., Chay, F., Chegwidden, O.S., Hamman, J.J., Freeman, J., Cullenward,
+  D.: {California's} forest carbon offsets buffer pool is severely
+  undercapitalized. Frontiers in Forests and Global Change  \textbf{5},  930426
+  (2022). \doi{10.3389/ffgc.2022.930426}
+
+\bibitem{badgley2022overcrediting}
+Badgley, G., Freeman, J., Hamman, J.J., Haya, B., Trugman, A.T., Anderegg,
+  W.R.L., Cullenward, D.: Systematic over-crediting in {California's} forest
+  carbon offsets program. Global Change Biology  \textbf{28}(4),  1433--1445
+  (2022). \doi{10.1111/gcb.15943}
+
+\bibitem{ballesteros2024klima}
+Ballesteros-Rodr{\'i}guez, A., De-Lucio, J., Sicilia, M.{\'A}.: Tokenized
+  carbon credits in voluntary carbon markets: the case of {KlimaDAO}. Frontiers
+  in Blockchain  \textbf{7},  1474540 (2024). \doi{10.3389/fbloc.2024.1474540}
+
+\bibitem{repo}
+Bao, L.T.G., Dung, N.M., Dang, N.N.H., Minh, N.D.T.: {CATchain-Lite}: source
+  code, smart contracts and raw results. GitHub repository,
+  \url{https://github.com/gbaolt/catchain-lite}, release v1.0-report (2026),
+  accessed 10 December 2026
+
+\bibitem{eip2929}
+Buterin, V., Swende, M.: {EIP-2929}: Gas cost increases for state access
+  opcodes. Ethereum Improvement Proposals,
+  \url{https://eips.ethereum.org/EIPS/eip-2929} (2020)
+
+\bibitem{nyc2026inventory}
+{City of New York}: {NYC} greenhouse gas emissions inventory. NYC OpenData,
+  dataset wq7q-htne, \url{https://data.cityofnewyork.us/d/wq7q-htne} (2026),
+  data updated 21 April 2026
+
+\bibitem{coglianese2025auditing}
+Coglianese, C., Giles, C.: Third-party auditing cannot guarantee carbon offset
+  credibility. SSRN preprint (2025). \doi{10.2139/ssrn.5345783}
+
+\bibitem{ef2026glamsterdamtestnet}
+{Ethereum Foundation}: Glamsterdam testnet announcement.
+  \url{https://blog.ethereum.org/2026/09/17/glamsterdam-testnet-announcement}
+  (2026), 28 September 2026; Sepolia activation 6 October 2026
+
+\bibitem{ethereum2026glamsterdam}
+{ethereum.org}: Glamsterdam. \url{https://ethereum.org/roadmap/glamsterdam/}
+  (2026), updated 2 December 2026; accessed 13 December 2026
+
+\bibitem{icvcm2023ccp}
+{Integrity Council for the Voluntary Carbon Market}: Integrity {Council}
+  launches global benchmark for high-integrity carbon credits.
+  \url{https://icvcm.org/?p=2349} (2023), 29 March 2023; {Core Carbon
+  Principles}
+
+\bibitem{liu2025repo}
+Liu, X.: {CATchain}: data and {Vensim} model for the {CATchain-R} simulation.
+  GitHub repository, \url{https://github.com/AdamXinlaiLiu/CATchain} (2025),
+  file ``Data used for simulation.xlsx'' at commit 5bc457c, SHA-256
+  dc5d2666\ldots 9284bc2; accessed 4 December 2026
+
+\bibitem{liu2026catchain}
+Liu, X., Bagchi, T., Sy, C.L., Gao, H.O.: A blockchain-based carbon registry
+  platform for credible climate action in transportation. npj Climate Action
+  \textbf{5}, ~23 (2026). \doi{10.1038/s44168-026-00342-w}
+
+\bibitem{liu2026si}
+Liu, X., Bagchi, T., Sy, C.L., Gao, H.O.: Supplementary information for ``a
+  blockchain-based carbon registry platform for credible climate action in
+  transportation''. \url{https://doi.org/10.1038/s44168-026-00342-w} (2026),
+  supplementary Tables 1--2 and Equations 1--3
+
+\bibitem{maciver2019hypothesis}
+MacIver, D.R., Hatfield-Dodds, Z., et~al.: Hypothesis: A new approach to
+  property-based testing. Journal of Open Source Software  \textbf{4}(43),
+  ~1891 (2019). \doi{10.21105/joss.01891}
+
+\bibitem{morris1991}
+Morris, M.D.: Factorial sampling plans for preliminary computational
+  experiments. Technometrics  \textbf{33}(2),  161--174 (1991).
+  \doi{10.1080/00401706.1991.10484804}
+
+\bibitem{nyc2026dashboard}
+{New York City Comptroller}: {NYC} climate dashboard: Emissions.
+  \url{https://comptroller.nyc.gov/services/for-the-public/nyc-climate-dashboard/emissions/}
+  (2026), transportation series, Emissions sheet, accessed 13 December 2026
+
+\bibitem{mocej2025inventory}
+{NYC Mayor's Office of Climate and Environmental Justice}: {NYC} greenhouse gas
+  inventory. 2023 inventory slides, 13 January 2025,
+  \url{https://www.nyc.gov/assets/climate/downloads/pdfs/2023_GHG_Inventory_MOCEJ_Climate_Knowledge_Exchange_Meeting_1.13.25.pdf}
+  (2025)
+
+\bibitem{eip1155}
+Radomski, W., Cooke, A., Castonguay, P., Therien, J., Binet, E., Sandford, R.:
+  {EIP-1155}: Multi token standard. Ethereum Improvement Proposals,
+  \url{https://eips.ethereum.org/EIPS/eip-1155} (2018)
+
+\bibitem{saaty1987ahp}
+Saaty, R.W.: The analytic hierarchy process: what it is and how it is used.
+  Mathematical Modelling  \textbf{9}(3--5),  161--176 (1987).
+  \doi{10.1016/0270-0255(87)90473-8}
+
+\bibitem{saltelli2010}
+Saltelli, A., Annoni, P., Azzini, I., Campolongo, F., Ratto, M., Tarantola, S.:
+  Variance based sensitivity analysis of model output. {Design} and estimator
+  for the total sensitivity index. Computer Physics Communications
+  \textbf{181}(2),  259--270 (2010). \doi{10.1016/j.cpc.2009.09.018}
+
+\bibitem{eip8038}
+Silva, M., Ng, W.H., Dietrichs, A.: {EIP-8038}: State-access gas cost update.
+  Ethereum Improvement Proposals, \url{https://eips.ethereum.org/EIPS/eip-8038}
+  (2025), status Last Call
+
+\bibitem{eip8037}
+Silva, M., Perez, C., Brouwer, J., et~al.: {EIP-8037}: State creation gas cost
+  increase. Ethereum Improvement Proposals,
+  \url{https://eips.ethereum.org/EIPS/eip-8037} (2025), status Last Call
+
+\bibitem{torrasvives2023cadtrust}
+Torras~Vives, G.: Why data infrastructure is key for a transparent carbon
+  market. World Bank Blogs,
+  \url{https://blogs.worldbank.org/en/climatechange/why-data-infrastructure-key-transparent-carbon-market}
+  (2023), on the Climate Action Data ({CAD}) Trust
+
+\bibitem{vyperdocs}
+{Vyper Team}: Vyper 0.4.3 documentation. \url{https://docs.vyperlang.org/}
+  (2025), with ApeWorX Ape (\url{https://docs.apeworx.io/ape/stable/}) and
+  snekmate (\url{https://github.com/pcaversaccio/snekmate}); accessed 4
+  December 2026
+
+\bibitem{wood2024yellow}
+Wood, G.: Ethereum: A secure decentralised generalised transaction ledger.
+  Yellow Paper, Shanghai/Cancun version,
+  \url{https://ethereum.github.io/yellowpaper/paper.pdf} (2024)
+
+\bibitem{yuan2019hyperledger}
+Yuan, P., Xiong, X., Lei, L., Zheng, K.: Design and implementation on
+  {Hyperledger}-based emission trading system. IEEE Access  \textbf{7},
+  6109--6116 (2019). \doi{10.1109/ACCESS.2018.2888929}
+
+\end{thebibliography}

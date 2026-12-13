@@ -1,0 +1,28 @@
+Survey
+Page 1
+   kiểm kê NYC để kiểm tra giá trị E2005 , E2023 và các năm lịch sử [8,19]. Tài
+   liệu MOCEJ 2025 cho biết giao thông chiếm 25% phát thải 2023 và giảm
+   22% so với 2005 [20], tức khoảng 1,37%/năm, so với 1,13%/năm trong bảng
+   tính.
+Page 5
+ 8. City of New York: NYC greenhouse gas emissions inventory. NYC OpenData,
+    https://data.cityofnewyork.us/d/wq7q-htne (2026), cập nhật 21/04/2026;
+    truy cập 11/12/2026
+Page 6
+19. NYC Mayor’s Office of Climate and Environmental Justice: Inventory of New
+    York City greenhouse gas emissions: Methodology. https://www.nyc.gov/assets/
+    climate/downloads/pdfs/GHG%20Inventory%20Methodology%202023.pdf (2023)
+20. NYC Mayor’s Office of Climate and Environmental Justice: 2023 GHG inventory:
+    Climate knowledge exchange meeting. https://www.nyc.gov/assets/climate/
+    downloads/pdfs/2023_GHG_Inventory_MOCEJ_Climate_Knowledge_Exchange_
+    Meeting_1.13.25.pdf (2025), 13/01/2025; giao thông chiếm 25% phát thải, giảm
+    22% so với 2005
+
+Comptroller HTML
+648 <div class="card-footer"><small class="d-block">Source: <a href="https://climate.cityofnewyork.us/initiatives/nyc-greenhouse-gas-inventories/">NYC Greenhouse Gas Inventories &#8211; NYC Mayor&#8217;s Office of Climate and Environmental Justice (cityofnewyork.us)</a> </small></div>
+1235 var queryString = encodeURIComponent("select * ");
+1236 var query = new google.visualization.Query('https://docs.google.com/spreadsheets/d/1f_anvwKsgN3W_lSKo5ZjbWGPrJLJSh2sejhukmP4t54/gviz/tq?sheet=Emissions&headers=1&tq=' + queryString + '');
+1247 vAxis: {title: 'Million metric tons of carbon dioxide equivalent', },
+
+Data.gov JSON-LD
+{"@context": "https://schema.org/", "@type": "Dataset", "dateModified": "2026-04-21", "datePublished": "2025-12-16", "description": "The Inventory of New York City Greenhouse Gas Emissions is an annual report that measures where emissions come from and tracks the City\u2019s progress in reducing them. You can find the inventories on the MOCEJ website: https://www.nyc.gov/content/climate/pages/initiatives/nyc-greenhouse-gas-inventories\n\nFor the NYC Greenhouse Gas Emissions Municipal Inventory, please refer to this link: \nhttps://data.cityofnewyork.us/dataset/NYC-Greenhouse-Gas-Emissions-Municipal-Inventory/b7aj-ck5a", "distribution": [{"@type": "DataDownload", "contentUrl": "https://data.cityofnewyork.us/api/v3/views/wq7q-htne/query.json?accessType=DOWNLOAD", "encodingFormat": "application/json"}, {"@type": "DataDownload", "contentUrl": "https://data.cityofnewyork.us/api/v3/views/wq7q-htne/query.xml?accessType=DOWNLOAD", "encodingFormat": "application/xml"}, {"@type": "DataDownload", "contentUrl": "https://data.cityofnewyork.us/api/v3/views/wq7q-htne/export.csv?accessType=DOWNLOAD", "encodingFormat": "text/csv"}], "identifier": "https://data.cityofnewyork.us/api/views/wq7q-htne", "keywords": ["climate", "electricity", "fuel", "gas", "greenhouse", "greenhouse gas emissions"], "license": null, "name": "NYC Greenhouse Gas Emissions Inventory", "publisher": {"@type": "Organization", "name": "data.cityofnewyork.us"}, "url": "https://data.cityofnewyork.us/d/wq7q-htne"}

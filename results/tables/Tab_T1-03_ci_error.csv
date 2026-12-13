@@ -1,0 +1,7 @@
+Metric,Value
+Inputs (4 edge + random),"10,004"
+|CI_int − CI_real| mean ± SD (bps),0.500 ± 0.289
+|CI_int − CI_real| max (bps),0.9995
+"CI outside [0, 10000]",0
+reward + buffer ≠ base,0
+contract ≠ Python reference,0

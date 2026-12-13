@@ -1,0 +1,11 @@
+# Scenario configuration (Week 4 Tables 8-9). Results name this scenario_id.
+scenario_id: T1-04
+hypothesis: H2
+frozen_at: v1.0-report
+command: uv run --all-packages python scripts/experiments/chain_experiments.py t1-04; analysis_experiments.py t1-04-random
+data: "1,000 projects, entities drawn uniformly from 5"
+params: [packages/params/weights.json, packages/params/seeds.json, packages/params/scenarios/]
+runs: "seeds 355, 356, 357"
+metric: "conflicts per 1,000; spread among non-affiliated certifiers"
+baseline: "uniform random choice"
+network: anvil-31337

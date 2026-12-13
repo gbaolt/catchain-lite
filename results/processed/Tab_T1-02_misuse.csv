@@ -1,0 +1,15 @@
+test_id,contracts,db,db_with_anchor,db_attempts,contract_reason
+T4-01,blocked,blocked,blocked,2,not certifier
+T4-02,blocked,blocked,blocked,1,bad state
+T4-03,blocked,blocked,blocked,3,buffer locked
+T4-04,blocked,blocked,blocked,2,goal exists
+T4-05,blocked,blocked,blocked,6,score > 10000; bad amount; bad amount; Transaction failed.; zero amount
+T4-06,blocked,blocked,blocked,1,no eligible certifier
+T4-07,blocked,blocked,blocked,1,bad state
+T4-08,not_blocked,not_blocked,not_blocked,1,
+T4-09,not_blocked,not_blocked,not_blocked,1,
+T4-10,detected,detected,detected,1,
+T4-11,blocked,blocked,blocked,1,nonreentrant lock
+T4-12,blocked,blocked,blocked,1,weights locked
+A1,blocked,undetected,detected,3,not entity
+A2,blocked,undetected,detected,2,goal exists

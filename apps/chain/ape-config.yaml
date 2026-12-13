@@ -1,0 +1,23 @@
+name: catchain-lite
+
+plugins:
+  - name: vyper
+  - name: foundry
+
+vyper:
+  version: 0.4.3
+
+default_ecosystem: ethereum
+
+ethereum:
+  default_network: local
+  local:
+    default_provider: foundry
+
+foundry:
+  host: auto
+  fork: {}
+
+test:
+  number_of_accounts: 30
+  disconnect_providers_after: false
