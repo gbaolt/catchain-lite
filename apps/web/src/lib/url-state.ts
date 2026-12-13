@@ -6,7 +6,7 @@ import {
 } from "nuqs"
 
 import { DEFAULT_NETWORK, NETWORK_SLUGS, networkBySlug } from "@/lib/networks"
-import { PROJECT_STATES } from "@/lib/project-state"
+import { PROJECT_STATES } from "@/lib/chain"
 
 export const DASHBOARD_TABS = ["registry", "ci-history", "nyc"] as const
 export type DashboardTab = (typeof DASHBOARD_TABS)[number]

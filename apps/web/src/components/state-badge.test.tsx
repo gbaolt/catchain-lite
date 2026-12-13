@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { StateBadge } from "@/components/state-badge"
-import { PROJECT_STATES } from "@/lib/project-state"
+import { PROJECT_STATES } from "@/lib/chain"
 
 describe("StateBadge", () => {
   it.each(PROJECT_STATES)("labels %s in text", (state) => {
