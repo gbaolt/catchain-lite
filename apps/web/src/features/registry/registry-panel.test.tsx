@@ -480,6 +480,20 @@ describe("RegistryPanel pagination", () => {
       await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
     })
 
+    it("counts a row a fraction of a pixel past the edge as on screen, as at 125% display scale", async () => {
+      // Scrolling the row back lands its bottom 0.36px past the edge, as measured at 125%.
+      scrollIntoView.mockImplementation(() => {
+        top = window.innerHeight - 170 + 0.36
+      })
+      const viewport = mockViewport(true)
+      renderPanel("?network=anvil&from=11")
+      await resizeTo(viewport, false, window.innerHeight + 10)
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      // Narrowing further pushes it down again; it must still count as a row the reader could see.
+      await resizeTo(viewport, false, window.innerHeight + 40)
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+    })
+
     it("leaves a height-only resize alone, as mobile browser bars and keyboards cause", async () => {
       mockViewport(false)
       renderPanel("?network=anvil&from=11")

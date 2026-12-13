@@ -271,9 +271,13 @@ function useKeepRowOnScreen(anchorId: bigint | undefined) {
   }, [])
 }
 
+// Boxes land on fractional pixels at display scales such as 125%, so a row scrolled flush with an
+// edge can measure a fraction of a pixel past it.
+const EDGE_TOLERANCE = 1
+
 function rowOnScreen(id: bigint | undefined) {
   const box = id === undefined ? undefined : shownRow(id)?.getBoundingClientRect()
-  return box !== undefined && box.top >= 0 && box.bottom <= window.innerHeight
+  return box !== undefined && box.top >= -EDGE_TOLERANCE && box.bottom <= window.innerHeight + EDGE_TOLERANCE
 }
 
 /**
