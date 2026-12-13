@@ -12,9 +12,3 @@ export const PROJECT_STATES = [
 ] as const
 
 export type ProjectState = (typeof PROJECT_STATES)[number]
-
-const FAILED_STATES: ReadonlySet<ProjectState> = new Set(["REJECTED", "REVOKED"])
-
-export function isFailedState(state: ProjectState) {
-  return FAILED_STATES.has(state)
-}

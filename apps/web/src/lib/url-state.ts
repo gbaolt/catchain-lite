@@ -25,36 +25,43 @@ export type Scenario = (typeof SCENARIOS)[number]
 
 // uint256 project ids: positive decimal integers without leading zeros.
 const PROJECT_ID_PATTERN = /^[1-9]\d{0,77}$/
+const MAX_UINT256 = (1n << 256n) - 1n
 
-export const projectIdParser = createParser({
-  parse: (value) => (PROJECT_ID_PATTERN.test(value) ? BigInt(value) : null),
+function parseProjectId(value: string) {
+  if (!PROJECT_ID_PATTERN.test(value)) return null
+  const id = BigInt(value)
+  return id <= MAX_UINT256 ? id : null
+}
+
+const projectIdParser = createParser({
+  parse: parseProjectId,
   serialize: (value: bigint) => value.toString(),
   eq: (a, b) => a === b,
 })
 
-// Free-text project ID search: digits only, trimmed to uint256 length.
-export const projectQueryParser = createParser({
+// Free-text project ID search: digits only, at most uint256 length.
+const projectQueryParser = createParser({
   parse: (value) => (/^\d{1,78}$/.test(value) ? value : null),
   serialize: (value: string) => value,
 })
 
-export const tabParser = parseAsStringLiteral(DASHBOARD_TABS).withDefault("registry")
-export const networkParser = parseAsStringLiteral(NETWORK_SLUGS).withDefault(
-  DEFAULT_NETWORK.slug
-)
-export const stateParser = parseAsStringLiteral(PROJECT_STATES)
-export const sortParser = parseAsStringLiteral(SORT_KEYS).withDefault("id-asc")
-export const scenarioParser = parseAsStringLiteral(SCENARIOS).withDefault("bau")
+const push = { history: "push" } as const
 
-// Selections push a history entry so Back restores them; typing replaces.
+/**
+ * The only URL contract: selections push a history entry so Back restores
+ * them; typing in the project search replaces it. Invalid values parse to
+ * null and fall back to the default.
+ */
 export const dashboardParsers = {
-  tab: tabParser.withOptions({ history: "push" }),
-  network: networkParser.withOptions({ history: "push" }),
-  project: projectIdParser.withOptions({ history: "push" }),
+  tab: parseAsStringLiteral(DASHBOARD_TABS).withDefault("registry").withOptions(push),
+  network: parseAsStringLiteral(NETWORK_SLUGS)
+    .withDefault(DEFAULT_NETWORK.slug)
+    .withOptions(push),
+  project: projectIdParser.withOptions(push),
   q: projectQueryParser.withOptions({ history: "replace" }),
-  state: stateParser.withOptions({ history: "push" }),
-  sort: sortParser.withOptions({ history: "push" }),
-  scenario: scenarioParser.withOptions({ history: "push" }),
+  state: parseAsStringLiteral(PROJECT_STATES).withOptions(push),
+  sort: parseAsStringLiteral(SORT_KEYS).withDefault("id-asc").withOptions(push),
+  scenario: parseAsStringLiteral(SCENARIOS).withDefault("bau").withOptions(push),
 }
 
 export function useDashboardQuery() {

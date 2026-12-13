@@ -22,5 +22,10 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
+    // Next inlines NEXT_PUBLIC_* at build time; pin both networks for stable defaults.
+    env: {
+      NEXT_PUBLIC_RPC_URL_31337: "http://127.0.0.1:8545",
+      NEXT_PUBLIC_RPC_URL_11155111: "https://sepolia.invalid",
+    },
   },
 })

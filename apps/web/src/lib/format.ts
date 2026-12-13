@@ -5,14 +5,14 @@ export function formatQuantity(value: bigint) {
   return quantityFormat.format(value)
 }
 
-/** `0x1234…abcd`: keeps the prefix plus `lead` and `tail` hex digits. */
-export function truncateHex(value: string, lead = 4, tail = 4) {
-  if (value.length <= 2 + lead + tail + 1) return value
-  return `${value.slice(0, 2 + lead)}…${value.slice(-tail)}`
+/** `0x1234…abcd`: keeps the prefix plus four leading and four trailing digits. */
+export function truncateHex(value: string) {
+  if (value.length <= 11) return value
+  return `${value.slice(0, 6)}…${value.slice(-4)}`
 }
 
-/** Reward share of gross in basis points, or null when nothing was issued. */
-export function shareBps(part: bigint, whole: bigint): bigint | null {
+/** Share of `whole` in basis points (0 to 10,000), or null when `whole` is zero. */
+export function shareBps(part: bigint, whole: bigint): number | null {
   if (whole <= 0n) return null
-  return (part * 10_000n) / whole
+  return Number((part * 10_000n) / whole)
 }

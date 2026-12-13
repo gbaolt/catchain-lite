@@ -12,10 +12,13 @@ export async function installFakeWallet(page: Page, chainIdHex: string) {
     const emit = (event: string, value: unknown) =>
       listeners.get(event)?.forEach((listener) => listener(value))
     const account = "0x0000000000000000000000000000000000000001"
+    const requests: string[] = []
+    Object.defineProperty(window, "__walletRequests", { value: requests })
 
     const provider = {
       isMetaMask: true,
       async request({ method, params }: { method: string; params?: unknown[] }) {
+        requests.push(method)
         switch (method) {
           case "eth_accounts":
           case "eth_requestAccounts":
@@ -44,4 +47,9 @@ export async function installFakeWallet(page: Page, chainIdHex: string) {
 
     Object.defineProperty(window, "ethereum", { value: provider, configurable: true })
   }, chainIdHex)
+}
+
+/** Methods the page sent to the fake wallet, in order. */
+export function walletRequests(page: Page) {
+  return page.evaluate(() => (window as unknown as { __walletRequests: string[] }).__walletRequests)
 }

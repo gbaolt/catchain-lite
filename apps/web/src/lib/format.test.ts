@@ -22,8 +22,8 @@ describe("truncateHex", () => {
 
 describe("shareBps", () => {
   it("returns the share in basis points, rounded down", () => {
-    expect(shareBps(22_332n, 27_916n)).toBe(7999n)
-    expect(shareBps(1n, 3n)).toBe(3333n)
+    expect(shareBps(22_332n, 27_916n)).toBe(7999)
+    expect(shareBps(1n, 3n)).toBe(3333)
   })
 
   it("returns null when nothing was issued, never zero", () => {

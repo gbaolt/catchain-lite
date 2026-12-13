@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 
-import { installFakeWallet } from "./fake-wallet"
+import { installFakeWallet, walletRequests } from "./fake-wallet"
 
 function collectErrors(page: Page) {
   const errors: string[] = []
@@ -107,6 +107,10 @@ test("a wallet on an unsupported chain gets one switch to the read network", asy
   await expect(alert).toContainText("Unsupported network")
   await expect(alert).toContainText("Public records are still available on Sepolia.")
   await expect(alert.getByRole("button")).toHaveCount(1)
+  // Detection must never prompt: no account or permission requests on load.
+  const onLoad = await walletRequests(page)
+  expect(onLoad).not.toContain("eth_requestAccounts")
+  expect(onLoad).not.toContain("wallet_requestPermissions")
 
   await alert.getByRole("button", { name: "Switch to Sepolia" }).click()
   await expect(walletAlert(page)).toHaveCount(0)

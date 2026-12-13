@@ -26,25 +26,26 @@ export function WalletNetworkAlert() {
       <Alert>
         <TriangleAlertIcon />
         <AlertTitle>Unsupported network</AlertTitle>
-        <AlertDescription>
-          Your wallet is on another network. Public records are still available on{" "}
-          {network.name}.
-          {error === null ? null : (
-            <span className="text-destructive"> The wallet did not switch networks.</span>
-          )}
-        </AlertDescription>
-        <div className="col-start-2 pt-2">
+        <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <span className="min-w-0">
+            Your wallet is on another network.{" "}
+            {network.configured
+              ? `Public records are still available on ${network.name}.`
+              : `Public records are read from ${network.name}, which is not configured.`}
+            {error === null ? null : (
+              <span className="text-destructive"> The wallet did not switch networks.</span>
+            )}
+          </span>
           <Button
-            variant="outline"
             size="sm"
-            className="w-fit"
+            className="w-fit shrink-0"
             disabled={isPending}
             onClick={() => switchChain({ chainId: network.id })}
           >
             {isPending ? <Spinner data-icon="inline-start" /> : null}
             Switch to {network.name}
           </Button>
-        </div>
+        </AlertDescription>
       </Alert>
     </div>
   )
