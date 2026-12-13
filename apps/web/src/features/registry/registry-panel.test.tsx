@@ -463,6 +463,25 @@ describe("RegistryPanel pagination", () => {
       expect(updates.at(-1)?.options.history).toBe("replace")
     })
 
+    it("rewrites a page past the end, so a longer list later cannot move the reader off the project", async () => {
+      // Opened from phone page 4 (rows 10 to 12), back at desktop width: row 12 is on page 3.
+      onScreen("TR")
+      const updates: UrlUpdateEvent[] = []
+      window.location.hash = "#project-12"
+      renderPanel("?network=anvil&page=4", (event) => updates.push(event))
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+      await vi.waitFor(() => expect(updates.at(-1)?.searchParams.get("page")).toBe("3"))
+      expect(updates.at(-1)?.options.history).toBe("replace")
+    })
+
+    it("drops the hash when no row matches the filters, so clearing them does not jump", async () => {
+      window.location.hash = "#project-3"
+      renderPanel("?network=anvil&q=99")
+      expect(screen.getByText("No matching projects")).toBeInTheDocument()
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+    })
+
     it("stays on the page in the URL when the project is filtered out", async () => {
       onScreen("TR")
       window.location.hash = "#project-12"

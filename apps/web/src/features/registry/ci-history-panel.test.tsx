@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from "react"
 import { screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -210,7 +211,11 @@ describe("CiHistoryPanel return from a project", () => {
     HTMLElement.prototype.scrollIntoView = scrollIntoView
     window.location.hash = "#issuance-3"
     try {
-      renderPanel()
+      // Strict Mode runs the mount effect twice; the second run must still find the hash.
+      renderWithProviders(<CiHistoryPanel />, {
+        searchParams: "?tab=ci-history&network=anvil",
+        wrap: (children) => <StrictMode>{children}</StrictMode>,
+      })
       await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
       expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById("issuance-3"))
       expect(window.location.hash).toBe("")

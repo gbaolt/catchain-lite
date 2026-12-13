@@ -53,6 +53,11 @@ export function ProjectsSection({ snapshot }: { snapshot: Snapshot }) {
   const rows = useMemo(() => filterProjects(snapshot, { q, state, sort }), [snapshot, q, state, sort])
   const hasProjects = snapshot.projects.size > 0
 
+  // With no rows to return to, drop the hash now, so clearing the filters later does not jump to it.
+  useEffect(() => {
+    if (rows.length === 0 && hashTarget("project") !== null) clearHash()
+  }, [rows.length])
+
   return (
     <section aria-labelledby="projects-heading" className="px-page min-w-0 border-t pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3">
@@ -191,7 +196,7 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
     if (next !== page) void setQuery({ page: next === 1 ? null : next }, { history: "replace" })
   }, [pageSize, first, page, setQuery])
 
-  useScrollToProjectHash(rows, pageSize, current, setQuery)
+  useScrollToProjectHash(rows, pageSize, page, setQuery)
 
   return (
     <>
@@ -225,7 +230,7 @@ function ProjectPages({ rows }: { rows: ProjectRecord[] }) {
 function useScrollToProjectHash(
   rows: ProjectRecord[],
   pageSize: number,
-  current: number,
+  urlPage: number,
   setQuery: ReturnType<typeof useDashboardQuery>[1],
 ) {
   // undefined until read on mount; null once handled or when the hash names no project.
@@ -243,7 +248,9 @@ function useScrollToProjectHash(
       return
     }
     const page = Math.floor(index / pageSize) + 1
-    if (page !== current) {
+    // Compare with the page in the URL, not the clamped one shown, so a stale page past the end
+    // cannot come back into range when the list grows.
+    if (page !== urlPage) {
       void setQuery({ page: page === 1 ? null : page }, { history: "replace" })
       return
     }
@@ -255,7 +262,7 @@ function useScrollToProjectHash(
         .find((element) => element.getClientRects().length > 0)
         ?.scrollIntoView({ block: "center" })
     })
-  }, [rows, pageSize, current, setQuery])
+  }, [rows, pageSize, urlPage, setQuery])
 }
 
 function ProjectTable({ rows }: { rows: ProjectRecord[] }) {

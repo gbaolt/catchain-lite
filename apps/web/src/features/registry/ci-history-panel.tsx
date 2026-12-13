@@ -134,9 +134,10 @@ function useScrollToIssuanceHash() {
   useEffect(() => {
     const id = hashTarget("issuance")
     if (id === null) return
-    clearHash()
+    // Cleared inside the frame: Strict Mode cancels the first frame and runs the effect again.
     const frame = requestAnimationFrame(() => {
       document.getElementById(`issuance-${id}`)?.scrollIntoView({ block: "center" })
+      clearHash()
     })
     return () => cancelAnimationFrame(frame)
   }, [])
