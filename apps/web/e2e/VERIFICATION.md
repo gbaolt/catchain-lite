@@ -34,7 +34,7 @@ The run was on 2026-12-14 and stacks on `dashboard/registry-history` at `f7cef24
 | Start block (head before deploy) | 0 |
 | Deploy block (`deployBlock`) | 1 |
 | End block | 105 |
-| End block hash, this run | `0xce1a220b9c04284520818137c6ccc5835456aa6ef2895a4ac98f68b1a3499ddc` |
+| End block hash, this run | `0xca49b3e11f3cc3db28455433b7917d5517a4fe9a21859536f6555b5de612fdde` |
 
 The dashboard reads the same range. The heading shows "Reconciliation · Block 105".
 
@@ -91,25 +91,31 @@ The run measured text against the composited background at five places: the regi
 
 ## Visual comparison with the approved frames
 
-The frames are the local Doop designs (`CATchain-Lite Doop/designs/01` to `04`), rendered with the adjacent `lyra-tokens.json`. They were compared side by side with the loaded-run screenshots at 1440 px and 390 px in both themes. The frames use invented data (block 842, project #09), so numbers and ids differ by design. Layout, tokens, type scale, header, tabs, metric grid, credit split bar, table columns and empty spacing match.
+The frames are the local Doop designs (`CATchain-Lite Doop/designs/01` to `04` and `06`), rendered with the adjacent `lyra-tokens.json`. They were compared side by side with the loaded-run screenshots at 1440 px and 390 px in both themes. The frames use invented data (block 842, project #09), so numbers and ids differ by design. The header, tabs, metric grid, credit split bar and table column order follow the frames. The differences below are the exceptions.
 
-Differences found:
-
-| Screen | Frame | App | Note |
+| Screen | Width | Frame | App |
 | --- | --- | --- | --- |
-| Registry | One state select; list starts at #09 | State and sort selects; default sort is ID ascending | The sort control is required by the URL contract. |
-| Registry | "Next" only on page 1 | Disabled "Previous" and "Next" | Same position. |
-| Registry | Reconciliation is a disclosure with a caret | Reconciliation is an open section | Same content. |
-| Registry | Split legend uses square swatches and "80% reward" | Line swatches with percent and tCO2e amounts | The app shows more text. |
-| Registry, 390 px | "Through block" above the metrics | "Through block" beside the title | |
-| Registry and CI | Light REVOKED badge uses the pale tint | Solid destructive fill | The contrast fix above. The frame's tint measures 3.97:1. |
-| Project | Issued project; criteria named Timeliness, Fulfillment, Transparency | Codes TIME, FULF and TRAN in a table with Criterion, Source, Score and Percent | |
-| Project | No split bar in the issuance band | Credit split bar in the band; revoked project adds the revocation lines | The revocation lines match frame 06-states. |
-| Project | Default document is the monitoring report | Default document is the verification report, with a "Recorded document" label | |
-| CI history | Records table has no reward or buffer columns | Reward and Buffer (locked) columns, "Credits in tCO2e" | Rule 7 asks for this split in every view. |
-| NYC | Annual gap lists 8 selected years | Annual gap lists every year from 2005 to 2050 | The page is taller. Values match on shared years. |
+| Registry | both | One state select; list starts at #09 | State and sort selects; default sort is ID ascending. The URL contract requires the sort control. |
+| Registry | both | Only "Next" on page 1 | "Previous", disabled on page 1, and "Next", enabled while more pages exist |
+| Registry | both | Reconciliation is a disclosure with a caret | Reconciliation is an open section with the same content |
+| Registry | both | Split legend has square swatches and "80% reward" | Line swatches with percent and tCO2e amounts |
+| Registry | 390 | "Through block" above the metrics | "Through block" beside the title |
+| Registry | 390 | Search and state select share one row | Search is full width; state and sort share the next row |
+| Registry | 390 | Year at the right of the card; reward and buffer at opposite edges | Year beside the entity address; reward and buffer grouped at the left |
+| Registry, CI, project | both | Light REVOKED badge uses the pale tint | Solid destructive fill. This is the contrast fix above; the frame's tint measures 3.97:1. |
+| Project | both | Issued project; criteria named Timeliness, Fulfillment, Transparency | Codes TIME, FULF and TRAN in a table with Criterion, Source, Score and Percent |
+| Project | both | No split bar in the issuance band | Credit split bar in the band |
+| Project, revoked | both | Frame 06 shows a revoked lifecycle summary | The band adds revocation lines: burned from entity, burned from buffer and reason hash |
+| Project | both | Default document is the monitoring report | Default document is the verification report, under a "Recorded document" label |
+| CI history | both | Records table has no reward or buffer columns | Reward and Buffer (locked) columns, "Credits in tCO2e". Rule 7 asks for the split in every view. |
+| CI history | 390 | Block and Percent columns shown; every chart label shown | Block and Percent hidden to fit Reward and Buffer; chart labels every second issuance |
+| NYC | both | Annual gap lists 8 selected years | Annual gap lists every year from 2005 to 2050, so the page is taller. Values match on shared years. |
 
 None of these block release. The badge fill is the only deviation this PR adds.
+
+### Known issue outside this PR
+
+The PDF check's "Mismatch" and "File error" badges (`features/project/document-check.tsx`) use the shared destructive Badge tint. The live UI review measured Mismatch at 3.63:1 light and 3.84:1 dark. The issue predates this PR and sits outside its write scope, which allows only the StateBadge fix. A solid destructive fill with background-colored text measured 4.77:1 light and 6.89:1 dark in a temporary DOM override. The project feature owner should make that fix.
 
 ## Commands run on the final tree
 

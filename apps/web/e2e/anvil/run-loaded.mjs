@@ -37,9 +37,12 @@ function portInUse(port) {
   })
 }
 
+// pnpm is a .cmd shim on Windows, which only a shell can start. Its arguments here hold no paths,
+// so the shell's unquoted join is safe; uv and anvil are executables and get their arguments as-is.
 function run(command, args, options = {}) {
   console.log(`\n$ ${command} ${args.join(" ")}`)
-  const result = spawnSync(command, args, { stdio: "inherit", shell: process.platform === "win32", ...options })
+  const shell = command === "pnpm" && process.platform === "win32"
+  const result = spawnSync(command, args, { stdio: "inherit", shell, ...options })
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}`)
 }
 
@@ -72,16 +75,31 @@ async function main() {
     stdio: "ignore",
   })
   let restored = false
+  // Each step runs even if an earlier one throws (a locked file on Windows), so Anvil always stops.
   const restore = () => {
-    if (restored) return
+    if (restored) return true
     restored = true
-    for (const [path, bytes] of saved) writeFileSync(path, bytes)
-    rmSync(DEPLOYMENT, { force: true })
-    anvil.kill()
-    console.log("\nrestored packages/contracts/src, removed 31337.json, stopped Anvil")
+    const steps = [
+      ...saved.map(([path, bytes]) => [`restore ${path}`, () => writeFileSync(path, bytes)]),
+      [`remove ${DEPLOYMENT}`, () => rmSync(DEPLOYMENT, { force: true })],
+      ["stop Anvil", () => anvil.kill()],
+    ]
+    const failed = []
+    for (const [name, step] of steps) {
+      try {
+        step()
+      } catch (error) {
+        failed.push(`${name}: ${error.message}`)
+      }
+    }
+    if (failed.length === 0) console.log("\nrestored packages/contracts/src, removed 31337.json, stopped Anvil")
+    else console.error(`\ncleanup incomplete, fix by hand:\n  ${failed.join("\n  ")}`)
+    return failed.length === 0
   }
-  // Ctrl+C skips finally blocks; restore before exiting.
-  process.once("SIGINT", () => (restore(), process.exit(130)))
+  // Signals skip finally blocks; restore before exiting.
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) {
+    process.once(signal, () => (restore(), process.exit(code)))
+  }
   let exitCode = 1
   try {
     await waitForRpc()
@@ -96,7 +114,7 @@ async function main() {
   } catch (error) {
     console.error(`\n${error.message}`)
   } finally {
-    restore()
+    if (!restore()) exitCode = 1
   }
   process.exit(exitCode)
 }

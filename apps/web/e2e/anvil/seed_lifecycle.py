@@ -67,7 +67,7 @@ def get_logs(url: str, address: str, event: str, from_block: int, to_block: int)
     for entry in raw:
         data = bytes.fromhex(entry["data"][2:])
         words = [data[i:i + 32] for i in range(0, len(data), 32)]
-        decoded = {name: int.from_bytes(word, "big") for name, word in zip(fields, words)}
+        decoded = {name: int.from_bytes(word, "big") for name, word in zip(fields, words, strict=True)}
         decoded["topics"] = entry["topics"]
         decoded["block"] = int(entry["blockNumber"], 16)
         decoded["tx"] = entry["transactionHash"]
@@ -108,6 +108,10 @@ def independent_sums(url: str, registry: str, credit: str, start: int, end: int)
             for e in reg["ProjectRegistered"]
         ],
         "issued": [int(e["topics"][1], 16) for e in reg["CreditsIssued"]],
+        "issuances": [
+            {"id": int(e["topics"][1], 16), "reward": e["reward"], "buffer": e["buffer"], "ciBps": e["ci_bps"]}
+            for e in reg["CreditsIssued"]
+        ],
         "revoked": [int(e["topics"][1], 16) for e in reg["Revoked"]],
     }
 
@@ -164,13 +168,11 @@ def run_workload(rpc_url: str) -> dict:
         revoked_pid = issued[-1][0]
         reg.revoke(revoked_pid, h("audit"), sender=sysm.manager)
 
-        head = chain.blocks.head
         return {
             "start_block": start_block,
             # Anvil automines one transaction per block, so the first deploy lands right after start.
             "deploy_block": start_block + 1,
-            "end_block": head.number,
-            "end_block_hash": head.hash.hex() if isinstance(head.hash, bytes) else str(head.hash),
+            "end_block": chain.blocks.head.number,
             "registry": reg.address,
             "carbonCredit": credit.address,
             "credibilityIndex": sysm.ci.address,
@@ -182,7 +184,6 @@ def run_workload(rpc_url: str) -> dict:
                 for k, pid in enumerate([rejected[0], *[p for p, _ in issued]])
             ),
             "rejected": rejected,
-            "revoked_pid": revoked_pid,
         }
 
 
@@ -235,6 +236,7 @@ def main() -> None:
         "rejected": [str(p) for p in run["rejected"]],
         "revoked": [str(p) for p in sums["revoked"]],
         "issued": [str(p) for p in sums["issued"]],
+        "issuances": [{k: str(v) for k, v in i.items()} for i in sums["issuances"]],
         "registered": [{"id": str(r["id"]), "pddHash": r["pddHash"]} for r in sums["registered"]],
         "counts": counts,
         # Strings: the browser keeps these as bigint, JSON numbers would round past 2^53.

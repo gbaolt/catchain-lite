@@ -39,6 +39,11 @@ async function overflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 }
 
+/** next-themes resolved the emulated system scheme, so the pass measures the theme it names. */
+async function expectTheme(page: Page, scheme: "light" | "dark") {
+  await expect(page.locator("html")).toHaveClass(new RegExp(`(^|\\s)${scheme}(\\s|$)`))
+}
+
 function pluralize(n: number, word: string) {
   return `${n} ${word}${n === 1 ? "" : "s"}`
 }
@@ -103,41 +108,64 @@ test("the list shows 5 rows on desktop and 3 below 48rem, with every state in te
   await expect(visibleRows(page).first().getByText("REVOKED", { exact: true })).toBeVisible()
 })
 
-test("Back and Back to registry restore the filter, sort and row", async ({ page }) => {
-  await page.goto("/?state=ISSUED&sort=issued-desc")
-  await expect(visibleRows(page).first()).toBeVisible()
-  await page.getByRole("button", { name: "Next" }).click()
-  await expect(page).toHaveURL(/from=\d+/)
-  const from = Number(new URL(page.url()).searchParams.get("from"))
-  const registryUrl = page.url()
+/**
+ * The ISSUED list under sort=issued-desc, worked out from the Python evidence rather than the page:
+ * issued and not revoked, most credits first, ties by id.
+ */
+function issuedByCreditsDesc(): string[] {
+  const { issuances, revoked } = ev()
+  return issuances
+    .filter((i) => !revoked.includes(i.id))
+    .map((i) => ({ id: i.id, gross: BigInt(i.reward) + BigInt(i.buffer) }))
+    .sort((a, b) => (a.gross === b.gross ? Number(BigInt(a.id) - BigInt(b.id)) : a.gross > b.gross ? -1 : 1))
+    .map((i) => i.id)
+}
 
-  // The second row on page 2 is row from + 1, counted from one.
-  const target = visibleRows(page).nth(1)
-  const id = await target.getAttribute("data-project-row")
-  await target.locator("a").first().click()
+async function shownIds(page: Page) {
+  return visibleRows(page).evaluateAll((rows) => rows.map((row) => row.getAttribute("data-project-row")))
+}
+
+test("Back and Back to registry restore the filter, sort and row", async ({ page }, testInfo) => {
+  const pageSize = testInfo.project.name === "mobile" ? 3 : 5
+  const order = issuedByCreditsDesc()
+  const page2 = order.slice(pageSize, 2 * pageSize)
+  // The second row of page 2, counted from one.
+  const row = pageSize + 2
+  const id = order[row - 1]
+
+  await page.goto("/?state=ISSUED&sort=issued-desc")
+  await expect.poll(() => shownIds(page)).toEqual(order.slice(0, pageSize))
+  await page.getByRole("button", { name: "Next" }).click()
+  await expect(page).toHaveURL(new RegExp(`[?&]from=${pageSize + 1}(&|$)`))
+  await expect.poll(() => shownIds(page)).toEqual(page2)
+
+  await page.locator(`[data-project-row="${id}"]`).filter({ visible: true }).locator("a").first().click()
   await expect(page.getByRole("heading", { level: 1, name: `Project #${id}` })).toBeVisible()
   const projectUrl = new URL(page.url())
   expect(projectUrl.pathname).toBe(`/projects/${id}`)
   expect(projectUrl.searchParams.get("state")).toBe("ISSUED")
   expect(projectUrl.searchParams.get("sort")).toBe("issued-desc")
-  expect(projectUrl.searchParams.get("from")).toBe(String(from + 1))
+  expect(projectUrl.searchParams.get("from")).toBe(String(row))
 
   // Leaving through a row saves that row into the list's history entry, so Back reopens on it.
   await page.goBack()
-  await expect(page).toHaveURL(registryUrl.replace(`from=${from}`, `from=${from + 1}`))
+  await expect(page).toHaveURL(new RegExp(`[?&]from=${row}(&|$)`))
+  await expect(page).toHaveURL(/state=ISSUED/)
+  await expect(page).toHaveURL(/sort=issued-desc/)
+  await expect.poll(() => shownIds(page)).toEqual(page2)
   await expect(page.locator(`[data-project-row="${id}"]`).filter({ visible: true })).toBeInViewport()
 
   await page.goForward()
   const back = page.getByRole("link", { name: "Back to registry" })
-  await expect(back).toHaveAttribute("href", new RegExp(`from=${from + 1}.*#project-${id}$`))
+  await expect(back).toHaveAttribute("href", new RegExp(`from=${row}.*#project-${id}$`))
   await back.click()
   await expect(page).toHaveURL(/state=ISSUED/)
   await expect(page).toHaveURL(/sort=issued-desc/)
-  const row = page.locator(`[data-project-row="${id}"]`).filter({ visible: true })
-  await expect(row).toBeInViewport()
+  await expect.poll(() => shownIds(page)).toEqual(page2)
+  await expect(page.locator(`[data-project-row="${id}"]`).filter({ visible: true })).toBeInViewport()
   // The hash is spent once the row is placed; the row stays in the URL.
   await expect(page).not.toHaveURL(/#project-/)
-  await expect(page).toHaveURL(new RegExp(`from=${from + 1}`))
+  await expect(page).toHaveURL(new RegExp(`[?&]from=${row}(&|#|$)`))
 })
 
 test("CI history opens a project and Back to registry returns to its issuance row", async ({ page }) => {
@@ -160,10 +188,20 @@ test("the PDF check hashes the file in the browser and matches the registered PD
   const k = 1 // project 2: an issued project whose PDD bytes the seed script knows
   const { id } = registered[k]
   const pdd = Buffer.from(`pdd-${labelPrefix}-${k}`)
-  const uploads: string[] = []
+  const other = Buffer.from("not the pdd")
+  const fileMarks = [pdd, other].flatMap((bytes) => [bytes.toString("latin1"), bytes.toString("base64"), bytes.toString("hex")])
+  // Every request after the page loads must be a body-less GET or a JSON-RPC read that carries
+  // neither file in any encoding. A file sent anywhere, however encoded, fails the test.
+  const leaks: string[] = []
+  let watching = false
   page.on("request", (request) => {
-    const body = request.postDataBuffer()
-    if (body !== null && body.includes(pdd)) uploads.push(request.url())
+    if (!watching) return
+    const body = request.postData() ?? ""
+    const rpc = request.url().startsWith("http://127.0.0.1:8545") && body.includes('"jsonrpc"')
+    const plainGet = (request.method() === "GET" || request.method() === "HEAD") && body === ""
+    if (!(rpc || plainGet) || fileMarks.some((mark) => request.url().includes(mark) || body.includes(mark))) {
+      leaks.push(`${request.method()} ${request.url()}`)
+    }
   })
 
   await page.goto(`/projects/${id}`)
@@ -174,11 +212,12 @@ test("the PDF check hashes the file in the browser and matches the registered PD
   const input = page.getByLabel("PDF file to check against the project design document")
   const result = page.getByRole("status", { name: "Document check result" })
 
+  watching = true
   await input.setInputFiles({ name: "pdd.pdf", mimeType: "application/pdf", buffer: pdd })
   await expect(result.getByText("Match", { exact: true })).toBeVisible()
-  await input.setInputFiles({ name: "other.pdf", mimeType: "application/pdf", buffer: Buffer.from("not the pdd") })
+  await input.setInputFiles({ name: "other.pdf", mimeType: "application/pdf", buffer: other })
   await expect(result.getByText("Mismatch", { exact: true })).toBeVisible()
-  expect(uploads).toEqual([])
+  expect(leaks).toEqual([])
 })
 
 test("an RPC failure offers Retry and Retry recovers the same totals", async ({ page }) => {
@@ -220,6 +259,7 @@ for (const scheme of ["light", "dark"] as const) {
     const measured: { url: string; text: string; ratio: string }[] = []
     for (const { url, text } of badges) {
       await page.goto(url)
+      await expectTheme(page, scheme)
       const badge = page.locator('[data-slot="badge"]').filter({ hasText: new RegExp(`^${text}$`), visible: true }).first()
       await expect(badge).toBeVisible()
       await expect(badge).toHaveAttribute("data-variant", "destructive")
@@ -241,6 +281,7 @@ for (const scheme of ["light", "dark"] as const) {
     ]
     for (const screen of screens) {
       await page.goto(screen.url)
+      await expectTheme(page, scheme)
       await expect(screen.ready).toBeVisible()
       expect(await overflow(page), `${screen.name} overflows`).toBe(0)
       await page.screenshot({

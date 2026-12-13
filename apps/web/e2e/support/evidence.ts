@@ -15,6 +15,8 @@ export type Evidence = {
   rejected: string[]
   revoked: string[]
   issued: string[]
+  /** One per CreditsIssued log, in chain order. */
+  issuances: { id: string; reward: string; buffer: string; ciBps: string }[]
   registered: { id: string; pddHash: string }[]
   counts: Record<"ProjectRegistered" | "CreditsIssued" | "Revoked" | "Retired" | "Certified", number>
   /** Decimal strings, so no total rounds through a JSON number. */
