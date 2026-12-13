@@ -1,13 +1,19 @@
 import { expect, test, type Page } from "@playwright/test"
 
-// No deployment is generated yet, so every chain read reports Deployment unavailable.
-// These checks cover the host, tabs and the NYC simulation, which needs no RPC.
+import { loadEvidence } from "./support/evidence"
+
+// By default no deployment is generated, so every chain read reports Deployment unavailable.
+// These checks cover the host, tabs and the NYC simulation, which needs no RPC. Under
+// run-loaded.mjs the Anvil reads succeed, so the checks that expect the missing deployment skip;
+// reconciliation.spec.ts covers that run.
+const loaded = loadEvidence() !== null
 
 async function pageOverflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 }
 
 test("registry tab reports the missing deployment instead of zeros", async ({ page }) => {
+  test.skip(loaded, "the seeded run has an Anvil deployment")
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1, name: "Credit registry" })).toBeVisible()
   await expect(page.getByRole("tab", { name: "Registry" })).toHaveAttribute("aria-selected", "true")
@@ -17,6 +23,7 @@ test("registry tab reports the missing deployment instead of zeros", async ({ pa
 })
 
 test("tabs live in the URL and survive reload and Back", async ({ page }) => {
+  test.skip(loaded, "the seeded run has an Anvil deployment")
   await page.goto("/")
   await page.getByRole("tab", { name: "CI history" }).click()
   await expect(page).toHaveURL(/tab=ci-history/)
