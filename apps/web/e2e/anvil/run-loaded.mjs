@@ -22,7 +22,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { WINDOWS, alive, descendants, listening, until } from "./processes.mjs"
+import { WINDOWS, alive, descendants, listening, sleep, until } from "./processes.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const WEB = resolve(HERE, "../..")
@@ -102,6 +102,7 @@ async function run(stage, command, args, options = {}) {
 
 async function waitForRpc(deadline = Date.now() + 20_000) {
   while (Date.now() < deadline) {
+    if (stopping) throw new Error("not waiting for Anvil: cleanup has begun")
     try {
       const res = await fetch(RPC, {
         method: "POST",
@@ -112,7 +113,7 @@ async function waitForRpc(deadline = Date.now() + 20_000) {
     } catch {
       // not listening yet
     }
-    await new Promise((r) => setTimeout(r, 250))
+    await sleep(250)
   }
   throw new Error(`Anvil did not answer on ${RPC}`)
 }

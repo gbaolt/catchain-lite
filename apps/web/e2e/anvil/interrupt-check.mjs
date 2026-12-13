@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { alive, descendants, listening, sleep, until as poll } from "./processes.mjs"
+import { WINDOWS, alive, descendants, listening, sleep, until } from "./processes.mjs"
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const WEB = resolve(HERE, "../..")
@@ -40,7 +40,7 @@ const STAGES = {
 
 /** Pids listening on a port: netstat on Windows, lsof elsewhere. */
 function listeners(port) {
-  if (process.platform === "win32") {
+  if (WINDOWS) {
     const out = spawnSync("netstat", ["-ano", "-p", "TCP"], { encoding: "utf-8" }).stdout
     return [...new Set(out.split("\n").filter((l) => l.includes(`:${port} `) && l.includes("LISTEN")).map((l) => Number(l.trim().split(/\s+/).at(-1))))]
   }
@@ -65,7 +65,7 @@ async function checkStage(name) {
   let cleanupMs = null
   try {
     const reached = await Promise.race([
-      poll(async () => reported !== null && (await stage.ready()), stage.deadline),
+      until(async () => reported !== null && (await stage.ready()), stage.deadline),
       exit.then(() => false),
     ])
     if (!reached) throw new Error(running() ? `timed out waiting for stage ${name}` : `runner exited before stage ${name}`)
@@ -89,7 +89,7 @@ async function checkStage(name) {
   }
 
   // Give the OS a moment to release the listening sockets of processes that just exited.
-  await poll(async () => !(await listening(PORTS.anvil)) && !(await listening(PORTS.web)), 10_000)
+  await until(async () => !(await listening(PORTS.anvil)) && !(await listening(PORTS.web)), 10_000)
   const pids = [...new Set(Object.values(at.owned).flat())]
   const survivors = pids.filter(alive)
   const checks = {
