@@ -122,6 +122,18 @@ describe("RegistryPanel states", () => {
     expect(tableIds()).toEqual(["#1", "#10"])
     expect(screen.getByText("Projects").nextElementSibling).toHaveTextContent("2")
   })
+  it("keeps the last snapshot after a failed poll, says so and offers Retry", async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined)
+    query.current = { ...query.current, error: new Error("fetch failed"), refetch }
+    const user = userEvent.setup()
+    renderPanel()
+
+    expect(screen.getByText("Could not refresh")).toBeInTheDocument()
+    expect(screen.getByText("Showing records through block 900. The latest Anvil RPC request failed.")).toBeInTheDocument()
+    expect(screen.getByText("Gross issued")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
 })
 
 describe("RegistryPanel totals", () => {
@@ -213,6 +225,8 @@ describe("RegistryPanel rows", () => {
     expect(awaiting.queryByText("0")).toBeNull()
 
     expect(within(rowOf(3)).getByText("Not issued")).toBeInTheDocument()
+    expect(screen.getByText("1 issuance carried no credits, so there is no reward and buffer split.")).toBeInTheDocument()
+    expect(screen.queryByText("No credits issued yet.")).toBeNull()
   })
 
   it("renders the same fields in the stacked layout", () => {

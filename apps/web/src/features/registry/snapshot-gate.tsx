@@ -1,9 +1,12 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { ServerOffIcon } from "lucide-react"
+import { RotateCwIcon, ServerOffIcon, TriangleAlertIcon } from "lucide-react"
 
 import { EmptyState, ErrorState } from "@/components/query-states"
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { formatQuantity } from "@/lib/format"
 import { SnapshotError, type Snapshot } from "@/lib/chain"
 import { useRegistrySnapshot } from "@/lib/chain/query"
 import type { ReadNetwork } from "@/lib/networks"
@@ -60,7 +63,29 @@ export function SnapshotGate({ errorTitle, skeleton, children }: SnapshotGatePro
     )
   }
 
-  return children(snapshot, network)
+  if (error === null) return children(snapshot, network)
+
+  // A later poll failed. The last snapshot is still complete, so keep it, but say how old it is.
+  return (
+    <>
+      <div className="px-page pt-4">
+        <Alert>
+          <TriangleAlertIcon />
+          <AlertTitle>Could not refresh</AlertTitle>
+          <AlertDescription>
+            {`Showing records through block ${formatQuantity(snapshot.head.number)}. The latest ${network.name} RPC request failed.`}
+          </AlertDescription>
+          <AlertAction>
+            <Button size="sm" variant="outline" onClick={() => void refetch()} disabled={isFetching}>
+              <RotateCwIcon data-icon="inline-start" className={isFetching ? "animate-spin" : undefined} />
+              Retry
+            </Button>
+          </AlertAction>
+        </Alert>
+      </div>
+      {children(snapshot, network)}
+    </>
+  )
 }
 
 function Centered({ children }: { children: ReactNode }) {

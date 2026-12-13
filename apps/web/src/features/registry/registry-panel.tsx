@@ -52,7 +52,14 @@ function Metrics({ snapshot }: { snapshot: Snapshot }) {
           </div>
         ))}
       </dl>
-      <CreditSplit reward={totals.reward} buffer={totals.buffer} unit={UNIT} />
+      {eventCounts.CreditsIssued > 0 && totals.gross === 0n ? (
+        // CreditSplit reads a zero total as "nothing issued"; here issuances exist but carry no credits.
+        <p className="text-xs text-muted-foreground">
+          {`${pluralize(eventCounts.CreditsIssued, "issuance")} carried no credits, so there is no reward and buffer split.`}
+        </p>
+      ) : (
+        <CreditSplit reward={totals.reward} buffer={totals.buffer} unit={UNIT} />
+      )}
     </div>
   )
 }
