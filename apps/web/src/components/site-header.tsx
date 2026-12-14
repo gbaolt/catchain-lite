@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 
 export function SiteHeader() {
   return (
-    <header className="px-page flex h-14 w-full shrink-0 items-center justify-between gap-4 border-b">
+    <header className="px-page sticky top-0 z-40 flex h-14 w-full shrink-0 items-center justify-between gap-4 border-b bg-background/95 backdrop-blur-sm">
       <div className="flex min-w-0 items-center gap-2.5 text-base font-semibold">
         <LayersIcon aria-hidden className="size-6.5 shrink-0" strokeWidth={1.8} />
         <span className="truncate">CATchain-Lite</span>

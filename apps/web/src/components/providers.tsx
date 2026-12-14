@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { usePathname } from "next/navigation"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { NuqsAdapter } from "nuqs/adapters/next/app"
 import { WagmiProvider } from "wagmi"
@@ -22,6 +23,26 @@ function makeQueryClient() {
   })
 }
 
+export function ScrollReset() {
+  const pathname = usePathname()
+  const previousPathname = React.useRef(pathname)
+
+  React.useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual"
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      previousPathname.current = pathname
+      if (!window.location.hash) window.scrollTo(0, 0)
+    }
+  }, [pathname])
+
+  return null
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = React.useState(makeQueryClient)
 
@@ -30,6 +51,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <WagmiProvider config={wagmiConfig}>
         <QueryClientProvider client={queryClient}>
           <NuqsAdapter>
+            <ScrollReset />
             <TooltipProvider>{children}</TooltipProvider>
           </NuqsAdapter>
         </QueryClientProvider>

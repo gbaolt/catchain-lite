@@ -5,6 +5,7 @@ import type { UrlUpdateEvent } from "nuqs/adapters/testing"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import Page from "@/app/page"
+import { SiteHeader } from "@/components/site-header"
 import { renderWithProviders } from "@/test/render"
 
 import { DashboardTabsFallback } from "./dashboard-tabs"
@@ -57,14 +58,33 @@ describe("dashboard host", () => {
     expect(screen.getAllByText(/Through block 842/).length).toBeGreaterThan(0)
   })
 
-  it("pushes the tab to the URL when a tab is chosen", async () => {
-    const updates: UrlUpdateEvent[] = []
-    renderWithProviders(<Page />, { searchParams: "?network=anvil", onUrlUpdate: (event) => updates.push(event) })
-    await userEvent.setup().click(screen.getByRole("tab", { name: "CI history" }))
-    expect(updates.at(-1)?.searchParams.get("tab")).toBe("ci-history")
-    expect(updates.at(-1)?.options.history).toBe("push")
-    expect(screen.getByRole("heading", { name: "Credibility at issuance" })).toBeInTheDocument()
-    expect(screen.queryByText("Gross issued")).toBeNull()
+  it("pushes the tab to the URL and resets scroll when a tab is chosen", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {})
+    try {
+      const updates: UrlUpdateEvent[] = []
+      renderWithProviders(<Page />, { searchParams: "?network=anvil", onUrlUpdate: (event) => updates.push(event) })
+      await userEvent.setup().click(screen.getByRole("tab", { name: "CI history" }))
+      expect(updates.at(-1)?.searchParams.get("tab")).toBe("ci-history")
+      expect(updates.at(-1)?.options.history).toBe("push")
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+      expect(scrollTo).toHaveBeenCalledWith(0, 0)
+      expect(screen.getByRole("heading", { name: "Credibility at issuance" })).toBeInTheDocument()
+      expect(screen.queryByText("Gross issued")).toBeNull()
+    } finally {
+      scrollTo.mockRestore()
+    }
+  })
+
+  it("renders a sticky header and sticky tab bar", () => {
+    renderWithProviders(
+      <>
+        <SiteHeader />
+        <Page />
+      </>,
+      { searchParams: "?network=anvil" },
+    )
+    expect(screen.getByRole("banner")).toHaveClass("sticky", "top-0")
+    expect(screen.getByRole("tablist").parentElement).toHaveClass("sticky", "top-14")
   })
 
   it("runs the NYC tab without reading the registry", () => {

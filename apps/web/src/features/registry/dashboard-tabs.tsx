@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense } from "react"
+import { Suspense, useEffect, useRef } from "react"
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { NycSimulation } from "@/features/nyc/nyc-simulation"
@@ -18,7 +18,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
 
 function TabNav() {
   return (
-    <div className="px-page border-b">
+    <div className="px-page sticky top-14 z-30 border-b bg-background/95 backdrop-blur-sm">
       <TabsList variant="line" className="w-full justify-start gap-1 p-0 sm:gap-4">
         {DASHBOARD_TABS.map((tab) => (
           <TabsTrigger key={tab} value={tab} className="flex-none px-1.5 text-sm sm:px-2">
@@ -42,6 +42,14 @@ export function DashboardTabsFallback() {
 /** Tab list bound to the `tab` URL parameter. Only the selected panel mounts. */
 export function DashboardTabs() {
   const [{ tab }, setQuery] = useDashboardQuery()
+  const previousTab = useRef(tab)
+
+  useEffect(() => {
+    if (previousTab.current !== tab) {
+      previousTab.current = tab
+      window.scrollTo(0, 0)
+    }
+  }, [tab])
 
   return (
     <Tabs
