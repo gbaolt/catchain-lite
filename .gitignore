@@ -10,6 +10,7 @@ __pycache__/
 .pytest_cache/
 .hypothesis/
 .build/
+apps/chain/deployments/.runs/
 .cache/
 
 node_modules/

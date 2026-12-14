@@ -103,6 +103,21 @@ wheels = [
 ]
 
 [[package]]
+name = "ape-etherscan"
+version = "0.8.8"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "eth-ape" },
+    { name = "ethpm-types" },
+    { name = "requests" },
+    { name = "yarl" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ed/fe/0314b5f24b79e7b05fdc7bbfd02b255bf62be1a255f90daac3248ff4e657/ape_etherscan-0.8.8.tar.gz", hash = "sha256:da44d544ce8b945929b16ec2a5d0f9e1be4f7b88706a218b8a0a167332567e85", size = 106707, upload-time = "2026-10-27T20:57:41.233Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/60/9d/6d30142099153e1f289c24432cc00b96fc4c643f21bd53c53c77e73174fa/ape_etherscan-0.8.8-py3-none-any.whl", hash = "sha256:6e0ba23a74e4e3aa675dfdcb6678de4ca42c74760b2e7a89057ac8e259fa7100", size = 29466, upload-time = "2026-10-27T20:57:39.84Z" },
+]
+
+[[package]]
 name = "ape-foundry"
 version = "0.8.14"
 source = { registry = "https://pypi.org/simple" }
@@ -253,9 +268,15 @@ dependencies = [
     { name = "vyper" },
 ]
 
+[package.optional-dependencies]
+explorer = [
+    { name = "ape-etherscan" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "ape-alchemy", specifier = ">=0.8" },
+    { name = "ape-etherscan", marker = "extra == 'explorer'", specifier = ">=0.8" },
     { name = "ape-foundry", specifier = ">=0.8" },
     { name = "ape-vyper", specifier = ">=0.8" },
     { name = "eth-ape", specifier = ">=0.8" },
@@ -265,6 +286,7 @@ requires-dist = [
     { name = "snekmate", specifier = ">=0.1" },
     { name = "vyper", specifier = "==0.4.3" },
 ]
+provides-extras = ["explorer"]
 
 [[package]]
 name = "catchain-lite"

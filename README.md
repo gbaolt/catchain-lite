@@ -102,7 +102,7 @@ Not run in v1.0-report (see `results/DEVIATIONS.md`): Sepolia latency (T5-02 cha
 
 ## Deploying
 
-The experiments deploy fresh contracts on a local Anvil node through `catchain_chain.system.deploy_system`. For a public testnet, put `ALCHEMY_API_KEY` and an Ape account alias in `.env` (copy `.env.example`), never a raw key in the repository. `.env`, keystores and `.build/` are ignored by Git.
+The experiments deploy fresh contracts on a local Anvil node through `catchain_chain.system.deploy_system`. The [Sepolia deployment guide](docs/SEPOLIA.md) covers encrypted Ape aliases, role configuration, preflight, explicit broadcast, recovery evidence, Etherscan verification and dashboard RPC setup. Never put a private key in `.env` or the repository.
 
 ## Data
 
