@@ -133,6 +133,6 @@
     @apply bg-background text-foreground tabular-nums;
     }
   html {
-    @apply font-sans scroll-pt-16;
+    @apply font-sans;
     }
 }

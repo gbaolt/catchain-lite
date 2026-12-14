@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } fro
 import Link from "next/link"
 import { ChevronLeftIcon, ChevronRightIcon, InboxIcon, SearchIcon, SearchXIcon } from "lucide-react"
 
+import { APP_SCROLL_CONTAINER_ID } from "@/components/providers"
 import { EmptyState } from "@/components/query-states"
 import { HexValue } from "@/components/hex-value"
 import { StateBadge } from "@/components/state-badge"
@@ -261,10 +262,13 @@ function useKeepRowOnScreen(anchorId: bigint | undefined) {
         wasOnScreen.current = rowOnScreen(id)
       })
     }
+    const scrollContainer = document.getElementById(APP_SCROLL_CONTAINER_ID)
+    scrollContainer?.addEventListener("scroll", onScroll, { passive: true })
     window.addEventListener("scroll", onScroll, { passive: true })
     window.addEventListener("resize", onResize)
     return () => {
       cancelAnimationFrame(frame)
+      scrollContainer?.removeEventListener("scroll", onScroll)
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("resize", onResize)
     }
@@ -277,7 +281,12 @@ const EDGE_TOLERANCE = 1
 
 function rowOnScreen(id: bigint | undefined) {
   const box = id === undefined ? undefined : shownRow(id)?.getBoundingClientRect()
-  return box !== undefined && box.top >= -EDGE_TOLERANCE && box.bottom <= window.innerHeight + EDGE_TOLERANCE
+  if (box === undefined) return false
+  const containerBox = document.getElementById(APP_SCROLL_CONTAINER_ID)?.getBoundingClientRect()
+  const hasViewport = containerBox !== undefined && containerBox.height > 0
+  const top = hasViewport ? containerBox.top : 0
+  const bottom = hasViewport ? containerBox.bottom : window.innerHeight
+  return box.top >= top - EDGE_TOLERANCE && box.bottom <= bottom + EDGE_TOLERANCE
 }
 
 /**

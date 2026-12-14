@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef } from "react"
 
+import { resetAppScroll } from "@/components/providers"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { NycSimulation } from "@/features/nyc/nyc-simulation"
 import { DASHBOARD_TABS, useDashboardQuery, type DashboardTab } from "@/lib/url-state"
@@ -18,7 +19,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
 
 function TabNav() {
   return (
-    <div className="px-page sticky top-14 z-30 border-b bg-background/95 backdrop-blur-sm">
+    <div className="px-page sticky top-0 z-30 border-b bg-background/95 backdrop-blur-sm">
       <TabsList variant="line" className="w-full justify-start gap-1 p-0 sm:gap-4">
         {DASHBOARD_TABS.map((tab) => (
           <TabsTrigger key={tab} value={tab} className="flex-none px-1.5 text-sm sm:px-2">
@@ -47,7 +48,7 @@ export function DashboardTabs() {
   useEffect(() => {
     if (previousTab.current !== tab) {
       previousTab.current = tab
-      window.scrollTo(0, 0)
+      resetAppScroll()
     }
   }, [tab])
 

@@ -3,7 +3,7 @@ import { Suspense } from "react"
 import { Geist, Geist_Mono } from "next/font/google"
 
 import "./globals.css"
-import { Providers } from "@/components/providers"
+import { Providers, APP_SCROLL_CONTAINER_ID } from "@/components/providers"
 import { SiteHeader } from "@/components/site-header"
 import { WalletNetworkAlert } from "@/components/wallet-network-alert"
 import { cn } from "@/lib/utils"
@@ -31,13 +31,15 @@ export default function RootLayout({
       suppressHydrationWarning
       className={cn("antialiased", fontMono.variable, "font-sans", fontSans.variable)}
     >
-      <body className="flex min-h-svh flex-col">
+      <body className="flex h-svh flex-col overflow-hidden">
         <Providers>
           <SiteHeader />
           <Suspense fallback={null}>
             <WalletNetworkAlert />
           </Suspense>
-          <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+          <main id={APP_SCROLL_CONTAINER_ID} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+            {children}
+          </main>
         </Providers>
       </body>
     </html>

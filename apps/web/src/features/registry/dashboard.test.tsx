@@ -75,7 +75,7 @@ describe("dashboard host", () => {
     }
   })
 
-  it("renders a sticky header and sticky tab bar", () => {
+  it("renders the header and a sticky tab bar at the top of the scroll container", () => {
     renderWithProviders(
       <>
         <SiteHeader />
@@ -83,8 +83,8 @@ describe("dashboard host", () => {
       </>,
       { searchParams: "?network=anvil" },
     )
-    expect(screen.getByRole("banner")).toHaveClass("sticky", "top-0")
-    expect(screen.getByRole("tablist").parentElement).toHaveClass("sticky", "top-14")
+    expect(screen.getByRole("banner")).toHaveClass("shrink-0")
+    expect(screen.getByRole("tablist").parentElement).toHaveClass("sticky", "top-0")
   })
 
   it("runs the NYC tab without reading the registry", () => {

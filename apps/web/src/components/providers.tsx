@@ -23,6 +23,17 @@ function makeQueryClient() {
   })
 }
 
+export const APP_SCROLL_CONTAINER_ID = "app-scroll-container"
+
+export function resetAppScroll() {
+  const container = document.getElementById(APP_SCROLL_CONTAINER_ID)
+  if (container) {
+    container.scrollTop = 0
+    container.scrollLeft = 0
+  }
+  window.scrollTo(0, 0)
+}
+
 export function ScrollReset() {
   const pathname = usePathname()
   const previousPathname = React.useRef(pathname)
@@ -36,7 +47,7 @@ export function ScrollReset() {
   React.useEffect(() => {
     if (previousPathname.current !== pathname) {
       previousPathname.current = pathname
-      if (!window.location.hash) window.scrollTo(0, 0)
+      if (!window.location.hash) resetAppScroll()
     }
   }, [pathname])
 
