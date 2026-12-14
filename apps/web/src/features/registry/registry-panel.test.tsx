@@ -1,0 +1,661 @@
+// @vitest-environment jsdom
+import { useState } from "react"
+import { act, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import type { UrlUpdateEvent } from "nuqs/adapters/testing"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { SnapshotError } from "@/lib/chain"
+import { formatQuantity } from "@/lib/format"
+import { renderWithProviders } from "@/test/render"
+
+import { RegistryPanel } from "./registry-panel"
+import { loaded, projectOf, ref, registrySnapshot, type QueryState } from "./test-fixtures"
+
+const query = vi.hoisted(() => ({ current: null as unknown as QueryState }))
+vi.mock("@/lib/chain/query", () => ({ useRegistrySnapshot: () => query.current }))
+
+const spec = (ciBps: bigint, reward: bigint, buffer: bigint, block?: number) => ({ ciBps, reward, buffer, block })
+
+/** Twelve projects: 1 to 10 issued, 11 revoked after issuance, 12 verified and awaiting. */
+function twelve() {
+  return registrySnapshot([
+    ...Array.from({ length: 10 }, (_, i) => projectOf(i + 1, spec(BigInt(7000 + i * 100), BigInt(100 * (i + 1)), 50n))),
+    projectOf(11, spec(7500n, 300n, 100n), {
+      state: "REVOKED",
+      revocation: { burned: 300n, fromBuffer: 0n, reason: `0x${"ab".repeat(32)}`, ref: ref(890) },
+    }),
+    projectOf(12, null),
+  ])
+}
+
+function renderPanel(searchParams = "?network=anvil", onUrlUpdate?: (event: UrlUpdateEvent) => void) {
+  return renderWithProviders(<RegistryPanel />, { searchParams, onUrlUpdate })
+}
+
+const table = () => screen.getByRole("table", { name: "Projects" })
+const rowOf = (id: number) => within(table()).getByRole("link", { name: `#${id}` }).closest("tr") as HTMLElement
+const tableIds = () =>
+  within(table())
+    .getAllByRole("link")
+    .map((link) => link.textContent)
+const metricTexts = () =>
+  ["Gross issued", "Reward issued", "Buffer issued", "Retired"].map((label) => screen.getByText(label).parentElement?.textContent)
+
+async function pickOption(user: ReturnType<typeof userEvent.setup>, select: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name: select }))
+  await user.click(await screen.findByRole("option", { name: option }))
+}
+
+/** A stand-in for the md breakpoint query; jsdom has no matchMedia. */
+function mockViewport(desktop: boolean) {
+  const listeners = new Set<() => void>()
+  const media = {
+    matches: desktop,
+    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+  }
+  vi.stubGlobal("matchMedia", vi.fn(() => media))
+  return {
+    async resize(nextDesktop: boolean) {
+      media.matches = nextDesktop
+      await act(async () => listeners.forEach((listener) => listener()))
+    },
+  }
+}
+
+const footer = (text: string) => screen.getByText(text)
+
+beforeEach(() => {
+  query.current = loaded(twelve())
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe("RegistryPanel states", () => {
+  it("says Deployment unavailable without a skeleton or metrics", () => {
+    query.current = {
+      ...query.current,
+      target: { status: "unavailable", chainId: 31337, reason: "deployment", message: "Deployment unavailable" },
+      data: undefined,
+    }
+    renderPanel()
+    expect(screen.getByText("Deployment unavailable")).toBeInTheDocument()
+    expect(screen.getByText("There is no registry address for Anvil.")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Loading registry")).toBeNull()
+    expect(screen.queryByText("Gross issued")).toBeNull()
+  })
+
+  it("names the missing RPC endpoint when the network is unavailable", () => {
+    query.current = {
+      ...query.current,
+      target: { status: "unavailable", chainId: 31337, reason: "rpc", message: "Network unavailable" },
+      data: undefined,
+    }
+    renderPanel()
+    expect(screen.getByText("Network unavailable")).toBeInTheDocument()
+    expect(screen.getByText("No RPC endpoint is configured for Anvil.")).toBeInTheDocument()
+  })
+
+  it("shows a busy skeleton with no numbers while the first snapshot loads", () => {
+    query.current = { ...query.current, data: undefined, isFetching: true }
+    renderPanel()
+    expect(screen.getByLabelText("Loading registry")).toHaveAttribute("aria-busy", "true")
+    expect(screen.queryByText(/\d/)).toBeNull()
+    expect(screen.queryByText("Gross issued")).toBeNull()
+  })
+
+  it("explains an incomplete block range", () => {
+    query.current = { ...query.current, data: undefined, error: new SnapshotError("incomplete", "gap") }
+    renderPanel()
+    expect(screen.getByText("Could not load registry")).toBeInTheDocument()
+    expect(screen.getByText("The network did not return a complete block range.")).toBeInTheDocument()
+  })
+
+  it("shows no metric while the read failed, and Retry restores the filtered list", async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined)
+    query.current = { ...query.current, data: undefined, error: new Error("fetch failed"), refetch }
+    function Harness() {
+      const [, setTick] = useState(0)
+      return (
+        <>
+          <button onClick={() => setTick((n) => n + 1)}>reload</button>
+          <RegistryPanel />
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    renderWithProviders(<Harness />, { searchParams: "?network=anvil&q=1&state=ISSUED" })
+
+    expect(screen.getByText("Could not load registry")).toBeInTheDocument()
+    expect(screen.getByText("The Anvil RPC request failed.")).toBeInTheDocument()
+    expect(screen.queryByText(/tCO₂e/)).toBeNull()
+    expect(screen.queryByText(/^\d/)).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    expect(refetch).toHaveBeenCalledOnce()
+
+    query.current = loaded(twelve())
+    await user.click(screen.getByRole("button", { name: "reload" }))
+
+    expect(screen.getByRole("textbox", { name: "Find project ID" })).toHaveValue("1")
+    expect(screen.getByRole("combobox", { name: "Filter by state" })).toHaveTextContent("ISSUED")
+    // ISSUED ids starting with 1: 1 and 10. Project 11 is REVOKED and 12 is verified.
+    expect(tableIds()).toEqual(["#1", "#10"])
+    expect(screen.getByText("Projects").nextElementSibling).toHaveTextContent("2")
+  })
+  it("keeps the last snapshot after a failed poll, says so and offers Retry", async () => {
+    const refetch = vi.fn().mockResolvedValue(undefined)
+    query.current = { ...query.current, error: new Error("fetch failed"), refetch }
+    const user = userEvent.setup()
+    renderPanel()
+
+    expect(screen.getByText("Could not refresh")).toBeInTheDocument()
+    expect(screen.getByText("Showing records through block 900. The latest Anvil RPC request failed.")).toBeInTheDocument()
+    expect(screen.getByText("Gross issued")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Retry" }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+})
+
+describe("RegistryPanel totals", () => {
+  it("shows the snapshot totals with their counts", () => {
+    renderPanel()
+    const { totals, eventCounts } = query.current.data!
+    expect(eventCounts.CreditsIssued).toBe(11)
+    expect(metricTexts()).toEqual([
+      `Gross issued${formatQuantity(totals.gross)}tCO₂e11 issuances`,
+      `Reward issued${formatQuantity(totals.reward)}tCO₂eTradeable`,
+      `Buffer issued${formatQuantity(totals.buffer)}tCO₂eLocked`,
+      `Retired${formatQuantity(totals.retired)}tCO₂e0 retirements`,
+    ])
+  })
+
+  it("keeps every total when a search, a state filter and page 2 change the rows", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    const before = metricTexts()
+    expect(before.every((text) => text !== undefined && /\d/.test(text))).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    expect(screen.getByText("6 to 10 of 12 projects")).toBeInTheDocument()
+    expect(metricTexts()).toEqual(before)
+
+    await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "1")
+    expect(tableIds()).toEqual(["#1", "#10", "#11", "#12"])
+    expect(metricTexts()).toEqual(before)
+
+    await pickOption(user, "Filter by state", "ISSUED")
+    expect(tableIds()).toEqual(["#1", "#10"])
+    expect(metricTexts()).toEqual(before)
+  })
+
+  it("reconciles counts, revocations and the outstanding balance", () => {
+    renderPanel()
+    const { totals } = query.current.data!
+    const section = screen.getByRole("region", { name: "Reconciliation · Block 900" })
+    expect(within(section).getByText("12 registrations, 11 issuances, 0 certifications, 0 retirements, 1 revocation")).toBeInTheDocument()
+    expect(within(section).getByText("Revoked · Reward burned").nextSibling).toHaveTextContent("300 tCO₂e")
+    expect(within(section).getByText("Revoked · Locked buffer burned").nextSibling).toHaveTextContent("0 tCO₂e")
+    expect(within(section).getByText("Outstanding after retirements and revocations").nextSibling).toHaveTextContent(
+      `${formatQuantity(totals.gross - totals.revoked)} tCO₂e`,
+    )
+  })
+})
+
+describe("RegistryPanel rows", () => {
+  it("links each row to its project and keeps the query", () => {
+    query.current = loaded(registrySnapshot([projectOf(9, spec(8000n, 2400n, 600n))]))
+    renderPanel("?network=anvil&state=ISSUED")
+    const links = screen.getAllByRole("link").filter((link) => link.getAttribute("href")?.includes("/projects/9"))
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) {
+      const href = link.getAttribute("href") ?? ""
+      expect(href).toContain("/projects/9")
+      expect(href).toContain("network=anvil")
+      expect(href).toContain("state=ISSUED")
+      expect(href).not.toContain("project=")
+    }
+  })
+
+  it("opens a project from anywhere on its row, but not from the copy button", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    const link = within(rowOf(3)).getByRole("link", { name: "#3" })
+    const opened = vi.fn((event: Event) => event.preventDefault())
+    link.addEventListener("click", opened)
+
+    await user.click(within(rowOf(3)).getByText("2026"))
+    expect(opened).toHaveBeenCalledOnce()
+    await user.click(within(rowOf(3)).getByRole("button", { name: "Copy entity address" }))
+    expect(opened).toHaveBeenCalledOnce()
+  })
+
+  it("leaves a row click alone when something already handled it", async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    const link = within(rowOf(3)).getByRole("link", { name: "#3" })
+    const opened = vi.fn((event: Event) => event.preventDefault())
+    link.addEventListener("click", opened)
+    const cell = within(rowOf(3)).getByText("2026")
+    cell.addEventListener("click", (event) => event.preventDefault())
+    await user.click(cell)
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it("opens a project in a new tab on a modified click anywhere on its row", async () => {
+    const user = userEvent.setup()
+    const open = vi.fn()
+    vi.stubGlobal("open", open)
+    renderPanel()
+    const link = within(rowOf(3)).getByRole("link", { name: "#3" })
+    const opened = vi.fn((event: Event) => event.preventDefault())
+    link.addEventListener("click", opened)
+
+    await user.keyboard("{Control>}")
+    await user.click(within(rowOf(3)).getByText("2026"))
+    await user.keyboard("{/Control}")
+    expect(open).toHaveBeenCalledWith((link as HTMLAnchorElement).href, "_blank", "noopener")
+    expect(opened).not.toHaveBeenCalled()
+  })
+
+  it("shows the issued score, credits and state of a project", () => {
+    renderPanel()
+    const cells = within(rowOf(3)).getAllByRole("cell")
+    expect(cells.map((cell) => cell.textContent)).toEqual(["#3", expect.stringMatching(/^0x/), "2026", "ISSUED", "7,200 bps 72.00%", "300", "50", ""])
+  })
+
+  it("marks a revoked project destructive and keeps its score", () => {
+    renderPanel("?network=anvil&state=REVOKED")
+    expect(within(rowOf(11)).getByText("REVOKED")).toHaveAttribute("data-variant", "destructive")
+    expect(within(rowOf(11)).getByText("7,500 bps")).toBeInTheDocument()
+  })
+
+  it("shows an issued zero as zero and a verified project as awaiting issuance", () => {
+    query.current = loaded(registrySnapshot([projectOf(1, spec(0n, 0n, 0n)), projectOf(2, null), projectOf(3, null, { state: "REGISTERED" })]))
+    renderPanel()
+
+    const zero = within(rowOf(1))
+    expect(zero.getByText("0 bps")).toBeInTheDocument()
+    expect(zero.getByText("0.00%")).toBeInTheDocument()
+    expect(zero.getAllByText("0")).toHaveLength(2)
+    expect(zero.queryByText("–")).toBeNull()
+
+    const awaiting = within(rowOf(2))
+    expect(awaiting.getByText("Awaiting issuance")).toBeInTheDocument()
+    expect(awaiting.getAllByText("–")).toHaveLength(2)
+    expect(awaiting.getAllByText("not issued")).toHaveLength(2)
+    expect(awaiting.queryByText("0")).toBeNull()
+
+    expect(within(rowOf(3)).getByText("Not issued")).toBeInTheDocument()
+    expect(screen.getByText("1 issuance carried no credits, so there is no reward and buffer split.")).toBeInTheDocument()
+    expect(screen.queryByText("No credits issued yet.")).toBeNull()
+  })
+
+  it("renders the same fields in the stacked layout", () => {
+    renderPanel()
+    const card = screen.getByRole("link", { name: "Project #3" }).closest("li") as HTMLElement
+    expect(within(card).getByText("ISSUED")).toBeInTheDocument()
+    expect(within(card).getByText("7,200 bps")).toBeInTheDocument()
+    expect(within(card).getByText("Reward").nextElementSibling).toHaveTextContent("300 tCO₂e")
+    expect(within(card).getByText("Buffer (locked)").nextElementSibling).toHaveTextContent("50 tCO₂e")
+  })
+
+  it("orders rows by the sort in the URL", () => {
+    renderPanel("?network=anvil&sort=score-asc")
+    // Scores 7000 (1) to 7900 (10), 7500 (11); project 12 has no score and goes last.
+    expect(tableIds().slice(0, 4)).toEqual(["#1", "#2", "#3", "#4"])
+    expect(screen.getByRole("combobox", { name: "Sort projects" })).toHaveTextContent("Score low to high")
+  })
+})
+
+describe("RegistryPanel pagination", () => {
+  it("shows five rows per page on desktop and keeps the first row in the URL", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil", (event) => updates.push(event))
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
+    expect(tableIds()).toEqual(["#1", "#2", "#3", "#4", "#5"])
+    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+    expect(updates.at(-1)?.searchParams.get("from")).toBe("6")
+    expect(updates.at(-1)?.options.history).toBe("push")
+
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+    expect(tableIds()).toEqual(["#11", "#12"])
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Previous" }))
+    await user.click(screen.getByRole("button", { name: "Previous" }))
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
+    expect(updates.at(-1)?.searchParams.has("from")).toBe(false)
+  })
+
+  it("shows three rows per page below the md breakpoint", async () => {
+    mockViewport(false)
+    const user = userEvent.setup()
+    renderPanel()
+    expect(footer("1 to 3 of 12 projects")).toBeInTheDocument()
+    expect(screen.getAllByRole("link", { name: /^Project #/ }).map((link) => link.textContent)).toEqual([
+      "Project #1",
+      "Project #2",
+      "Project #3",
+    ])
+    await user.click(screen.getByRole("button", { name: "Next" }))
+    expect(footer("4 to 6 of 12 projects")).toBeInTheDocument()
+  })
+
+  it.each([
+    [true, "6 to 10 of 12 projects"],
+    [false, "10 to 12 of 12 projects"],
+  ])("opens the page that holds the row in the URL (desktop %s), so Back and shared links work at any width", (desktop, range) => {
+    mockViewport(desktop)
+    renderPanel("?network=anvil&from=10")
+    expect(footer(range)).toBeInTheDocument()
+  })
+
+  it("links each project with its own row, keeping filters and sort", () => {
+    renderPanel("?network=anvil&sort=id-desc&from=6")
+    // Descending: rows 6 to 10 are projects 7 to 3; project 5 is row 8.
+    const href = within(rowOf(5)).getByRole("link", { name: "#5" }).getAttribute("href") ?? ""
+    const params = new URL(href, "http://x").searchParams
+    expect(params.get("from")).toBe("8")
+    expect(params.get("sort")).toBe("id-desc")
+    expect(params.get("network")).toBe("anvil")
+  })
+
+  it.each(["0", "-2", "1.5", "two", ""])("reads from=%s as the first row", (from) => {
+    renderPanel(`?network=anvil&from=${from}`)
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
+  })
+
+  it("shows the last page for a row past the end, and steps back from there", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&from=99", (event) => updates.push(event))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled()
+
+    await user.click(screen.getByRole("button", { name: "Previous" }))
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+    expect(updates.at(-1)?.searchParams.get("from")).toBe("6")
+  })
+
+  it("returns to the first row when the state filter changes", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&from=11", (event) => updates.push(event))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+
+    await pickOption(user, "Filter by state", "ISSUED")
+    expect(footer("1 to 5 of 10 projects")).toBeInTheDocument()
+    expect(tableIds()[0]).toBe("#1")
+    expect(updates.at(-1)?.searchParams.has("from")).toBe(false)
+  })
+
+  it("returns to the first row when the sort changes", async () => {
+    const user = userEvent.setup()
+    renderPanel("?network=anvil&from=6")
+    await pickOption(user, "Sort projects", "ID descending")
+    expect(footer("1 to 5 of 12 projects")).toBeInTheDocument()
+    expect(tableIds()[0]).toBe("#12")
+  })
+
+  it("returns to the first row when the search changes, replacing the history entry", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&from=6", (event) => updates.push(event))
+    await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "1")
+    expect(tableIds()).toEqual(["#1", "#10", "#11", "#12"])
+    expect(updates.at(-1)?.searchParams.has("from")).toBe(false)
+    expect(updates.at(-1)?.options.history).toBe("replace")
+  })
+
+  it("keeps the row in the URL on the page when the viewport crosses the breakpoint", async () => {
+    const viewport = mockViewport(true)
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&from=11", (event) => updates.push(event))
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+    await viewport.resize(false)
+    expect(footer("10 to 12 of 12 projects")).toBeInTheDocument()
+    await viewport.resize(true)
+    expect(footer("11 to 12 of 12 projects")).toBeInTheDocument()
+    expect(updates).toEqual([])
+  })
+
+  describe("keeping the row in the URL on screen while resizing", () => {
+    let scrollIntoView: ReturnType<typeof vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>>
+    let top = 100
+
+    beforeEach(() => {
+      scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
+      HTMLElement.prototype.scrollIntoView = scrollIntoView
+      top = 100
+      width = 1440
+      vi.stubGlobal("innerWidth", width)
+      // Table rows lay out at desktop width and cards at phone width; both sit at `top`.
+      vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+        const desktop = window.matchMedia("(min-width: 48rem)").matches
+        return { length: this.tagName === (desktop ? "TR" : "LI") ? 1 : 0 } as DOMRectList
+      })
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top, bottom: top + 170 }) as DOMRect)
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    })
+
+    let width = 1440
+
+    async function resizeTo(viewport: ReturnType<typeof mockViewport>, desktop: boolean, rowTop: number) {
+      top = rowTop
+      width -= 100
+      vi.stubGlobal("innerWidth", width)
+      await viewport.resize(desktop)
+      await act(async () => {
+        window.dispatchEvent(new Event("resize"))
+        // A reflow scroll during the resize is the browser's, not the reader's.
+        window.dispatchEvent(new Event("scroll"))
+      })
+    }
+
+    it("brings the row back when the taller cards push it below the fold, and again as the width keeps shrinking", async () => {
+      const viewport = mockViewport(true)
+      renderPanel("?network=anvil&from=11")
+      await resizeTo(viewport, false, window.innerHeight + 10)
+      expect(footer("10 to 12 of 12 projects")).toBeInTheDocument()
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole("link", { name: "Project #11" }).closest("li"))
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" })
+
+      // The scroll brought it back; narrowing further, at the same page size, pushes it down again.
+      top = 100
+      await act(async () => window.dispatchEvent(new Event("scroll")))
+      await resizeTo(viewport, false, window.innerHeight + 40)
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+    })
+
+    it("counts a row a fraction of a pixel past the edge as on screen, as at 125% display scale", async () => {
+      // Scrolling the row back lands its bottom 0.36px past the edge, as measured at 125%.
+      scrollIntoView.mockImplementation(() => {
+        top = window.innerHeight - 170 + 0.36
+      })
+      const viewport = mockViewport(true)
+      renderPanel("?network=anvil&from=11")
+      await resizeTo(viewport, false, window.innerHeight + 10)
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      // Narrowing further pushes it down again; it must still count as a row the reader could see.
+      await resizeTo(viewport, false, window.innerHeight + 40)
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+    })
+
+    it("leaves a height-only resize alone, as mobile browser bars and keyboards cause", async () => {
+      mockViewport(false)
+      renderPanel("?network=anvil&from=11")
+      top = window.innerHeight + 10 // the reader scrolled up and the browser bar came back
+      await act(async () => {
+        window.dispatchEvent(new Event("resize"))
+        window.dispatchEvent(new Event("scroll"))
+      })
+      await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    })
+
+    it("leaves a row the reader had scrolled away from", async () => {
+      const viewport = mockViewport(true)
+      renderPanel("?network=anvil&from=11")
+      top = -400
+      await act(async () => window.dispatchEvent(new Event("scroll")))
+      await resizeTo(viewport, false, -600)
+      await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("returning to the project in the hash", () => {
+    let scrollIntoView: ReturnType<typeof vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>>
+
+    beforeEach(() => {
+      scrollIntoView = vi.fn<(options?: boolean | ScrollIntoViewOptions) => void>()
+      // jsdom has no scrollIntoView and lays nothing out; treat the copy in the open layout as on screen.
+      HTMLElement.prototype.scrollIntoView = scrollIntoView
+    })
+
+    afterEach(() => {
+      window.history.replaceState(null, "", "/")
+      vi.restoreAllMocks()
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+    })
+
+    function onScreen(tagName: "TR" | "LI") {
+      vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+        return { length: this.tagName === tagName ? 1 : 0 } as DOMRectList
+      })
+    }
+
+    it.each([
+      [true, "TR", "6 to 10 of 12 projects"],
+      [false, "LI", "10 to 12 of 12 projects"],
+    ] as const)("opens the page with the project at any width (desktop %s), scrolls to it and drops the hash", async (desktop, tagName, range) => {
+      mockViewport(desktop)
+      onScreen(tagName)
+      window.location.hash = "#project-10"
+      renderPanel("?network=anvil&from=10")
+      expect(footer(range)).toBeInTheDocument()
+      await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+      expect((scrollIntoView.mock.contexts[0] as HTMLElement).dataset.projectRow).toBe("10")
+      expect(window.location.hash).toBe("")
+    })
+
+    it("places the page by the returned project when a poll moved it off its saved row, and saves its row", async () => {
+      onScreen("TR")
+      // Opened from row 5; project 8 is row 8 now.
+      window.history.replaceState(null, "", "/?network=anvil&from=5#project-8")
+      renderPanel("?network=anvil&from=5")
+      expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+      expect(scrollIntoView.mock.contexts[0]).toBe(rowOf(8))
+      expect(window.location.search).toBe("?network=anvil&from=8")
+    })
+
+    it("leaves the hash of another history entry alone when the reader moves on before the scroll", async () => {
+      vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] })
+      try {
+        onScreen("TR")
+        window.location.hash = "#project-7"
+        renderPanel("?network=anvil&from=6")
+        window.location.hash = "#project-3" // Back to an entry that returns to another project
+        await act(async () => vi.advanceTimersToNextFrame())
+        expect(scrollIntoView).not.toHaveBeenCalled()
+        expect(window.location.hash).toBe("#project-3")
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it("follows a hash that changes on its own to the row it now names", async () => {
+      onScreen("TR")
+      window.location.hash = "#project-7"
+      renderPanel("?network=anvil&from=6")
+      await act(async () => {
+        window.location.hash = "#project-9"
+        window.dispatchEvent(new HashChangeEvent("hashchange"))
+      })
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(rowOf(9))
+    })
+
+    it("drops the hash without scrolling when the project is not on the page", async () => {
+      onScreen("TR")
+      window.location.hash = "#project-12"
+      renderPanel("?network=anvil&state=ISSUED&from=6")
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+      expect(footer("6 to 10 of 10 projects")).toBeInTheDocument()
+      expect(scrollIntoView).not.toHaveBeenCalled()
+    })
+
+    it("drops the hash when no row matches the filters, so clearing them does not jump", async () => {
+      window.location.hash = "#project-3"
+      renderPanel("?network=anvil&q=99")
+      expect(screen.getByText("No matching projects")).toBeInTheDocument()
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+    })
+
+    it("drops a hash that arrives while no row matches the filters", async () => {
+      renderPanel("?network=anvil&q=99")
+      await act(async () => {
+        window.location.hash = "#project-8"
+        window.dispatchEvent(new HashChangeEvent("hashchange"))
+      })
+      await vi.waitFor(() => expect(window.location.hash).toBe(""))
+    })
+  })
+
+  it("keeps digits only in the search box", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil", (event) => updates.push(event))
+    await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "a1b")
+    expect(screen.getByRole("textbox", { name: "Find project ID" })).toHaveValue("1")
+    expect(updates.at(-1)?.searchParams.get("q")).toBe("1")
+  })
+
+  it("keeps the row when a stripped letter leaves the search unchanged", async () => {
+    const user = userEvent.setup()
+    renderPanel("?network=anvil&from=6")
+    await user.type(screen.getByRole("textbox", { name: "Find project ID" }), "a")
+    expect(footer("6 to 10 of 12 projects")).toBeInTheDocument()
+  })
+})
+
+describe("RegistryPanel empty states", () => {
+  it("says the registry has no projects", () => {
+    query.current = loaded(registrySnapshot([]))
+    renderPanel()
+    expect(screen.getByText("No projects yet")).toBeInTheDocument()
+    expect(screen.getByText("This registry has no registered projects.")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Find project ID" })).toBeNull()
+    expect(screen.getByText("Gross issued")).toBeInTheDocument()
+  })
+
+  it("offers Clear filters when nothing matches, and clearing restores the rows", async () => {
+    const user = userEvent.setup()
+    const updates: UrlUpdateEvent[] = []
+    renderPanel("?network=anvil&q=99&state=REGISTERED", (event) => updates.push(event))
+    expect(screen.getByText("No matching projects")).toBeInTheDocument()
+    expect(screen.getByText("Try another project ID or state.")).toBeInTheDocument()
+    expect(metricTexts().every((text) => text !== undefined && /\d/.test(text))).toBe(true)
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }))
+    expect(updates.at(-1)?.searchParams.has("q")).toBe(false)
+    expect(updates.at(-1)?.searchParams.has("state")).toBe(false)
+    expect(screen.getByRole("textbox", { name: "Find project ID" })).toHaveValue("")
+    expect(screen.getByRole("combobox", { name: "Filter by state" })).toHaveTextContent("All states")
+    expect(screen.getByText("1 to 5 of 12 projects")).toBeInTheDocument()
+  })
+})

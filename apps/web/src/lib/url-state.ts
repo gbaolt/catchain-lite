@@ -1,12 +1,8 @@
-import {
-  createParser,
-  parseAsStringLiteral,
-  useQueryState,
-  useQueryStates,
-} from "nuqs"
+import { createParser, parseAsStringLiteral, useQueryStates } from "nuqs"
 
-import { DEFAULT_NETWORK, NETWORK_SLUGS, networkBySlug } from "@/lib/networks"
-import { PROJECT_STATES } from "@/lib/project-state"
+import { dropRowHashBeforeUpdate } from "@/lib/row-hash"
+import { DEFAULT_NETWORK, NETWORK_SLUGS, networkBySlug, type NetworkSlug } from "@/lib/networks"
+import { PROJECT_STATES } from "@/lib/chain"
 
 export const DASHBOARD_TABS = ["registry", "ci-history", "nyc"] as const
 export type DashboardTab = (typeof DASHBOARD_TABS)[number]
@@ -45,12 +41,22 @@ const projectQueryParser = createParser({
   serialize: (value: string) => value,
 })
 
+// A registry row, counted from 1: the page shown is the one that holds it. Pages are 5 rows wide on
+// desktop and 3 on phones, so the URL holds a row rather than a page number, which would name other
+// rows at another width.
+// Rows past the end are clamped where the rows are known.
+const rowParser = createParser({
+  parse: (value) => (/^[1-9]\d{0,8}$/.test(value) ? Number(value) : null),
+  serialize: (value: number) => value.toString(),
+})
+
 const push = { history: "push" } as const
 
 /**
  * The only URL contract: selections push a history entry so Back restores
  * them; typing in the project search replaces it. Invalid values parse to
- * null and fall back to the default.
+ * null and fall back to the default. A new search, state, sort or network
+ * returns the registry to its first row.
  */
 export const dashboardParsers = {
   tab: parseAsStringLiteral(DASHBOARD_TABS).withDefault("registry").withOptions(push),
@@ -61,6 +67,7 @@ export const dashboardParsers = {
   q: projectQueryParser.withOptions({ history: "replace" }),
   state: parseAsStringLiteral(PROJECT_STATES).withOptions(push),
   sort: parseAsStringLiteral(SORT_KEYS).withDefault("id-asc").withOptions(push),
+  from: rowParser.withDefault(1).withOptions(push),
   scenario: parseAsStringLiteral(SCENARIOS).withDefault("bau").withOptions(push),
 }
 
@@ -68,8 +75,17 @@ export function useDashboardQuery() {
   return useQueryStates(dashboardParsers)
 }
 
-/** The selected read network. Independent of any connected wallet. */
+const networkParsers = { network: dashboardParsers.network, from: dashboardParsers.from }
+
+/** The selected read network. Independent of any connected wallet. A new network starts on its first row. */
 export function useReadNetwork() {
-  const [slug, setSlug] = useQueryState("network", dashboardParsers.network)
-  return { network: networkBySlug(slug), setNetwork: setSlug }
+  const [{ network: slug }, setQuery] = useQueryStates(networkParsers)
+  return {
+    network: networkBySlug(slug),
+    setNetwork: (next: NetworkSlug) => {
+      // A pending row hash names a project on the old network.
+      dropRowHashBeforeUpdate()
+      return setQuery({ network: next, from: null })
+    },
+  }
 }

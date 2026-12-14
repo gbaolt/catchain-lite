@@ -52,8 +52,8 @@ export function NetworkMenu() {
                 <NetworkDot slug={option.slug} />
                 <span className="flex min-w-0 flex-col">
                   <span>{option.name}</span>
-                  {option.configured ? null : (
-                    <span className="text-muted-foreground">Not configured</span>
+                  {option.unavailable === null ? null : (
+                    <span className="text-muted-foreground">{option.unavailable}</span>
                   )}
                 </span>
               </DropdownMenuRadioItem>

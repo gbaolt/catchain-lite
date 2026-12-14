@@ -82,15 +82,27 @@ describe("ProjectEvidence states", () => {
     expect(refetch).toHaveBeenCalledOnce()
   })
 
-  it("links back to the registry with the network and filters it came from", () => {
-    renderPage("9", "?network=sepolia&state=ISSUED&sort=id-desc&q=9&tab=registry&project=9")
+  it("links back to the registry with the network, filters and row it came from", () => {
+    renderPage("9", "?network=sepolia&state=ISSUED&sort=id-desc&q=9&tab=registry&project=9&from=8")
     const href = screen.getByRole("link", { name: "Back to registry" }).getAttribute("href") ?? ""
-    const params = new URL(href, "http://x").searchParams
+    const url = new URL(href, "http://x")
+    expect(url.hash).toBe("#project-9")
+    const params = url.searchParams
+    expect(params.get("from")).toBe("8")
     expect(params.get("network")).toBe("sepolia")
     expect(params.get("state")).toBe("ISSUED")
     expect(params.get("sort")).toBe("id-desc")
     expect(params.get("q")).toBe("9")
     expect(params.has("project")).toBe(false)
+  })
+
+  it.each([
+    ["ci-history", "#issuance-9"],
+    ["nyc", ""],
+  ])("points the registry link from the %s tab at %s", (tab, hash) => {
+    renderPage("9", `?network=anvil&tab=${tab}`)
+    const href = screen.getByRole("link", { name: "Back to registry" }).getAttribute("href") ?? ""
+    expect(new URL(href, "http://x").hash).toBe(hash)
   })
 })
 

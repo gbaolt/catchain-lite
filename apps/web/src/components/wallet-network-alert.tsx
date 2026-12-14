@@ -31,7 +31,7 @@ export function WalletNetworkAlert() {
             Your wallet is on another network.{" "}
             {network.configured
               ? `Public records are still available on ${network.name}.`
-              : `Public records are read from ${network.name}, which is not configured.`}
+              : `Public records are read from ${network.name}, which is unavailable.`}
             {error === null ? null : (
               <span className="text-destructive"> The wallet did not switch networks.</span>
             )}

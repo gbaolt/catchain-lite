@@ -105,7 +105,8 @@ test("a wallet on an unsupported chain gets one switch to the read network", asy
 
   const alert = walletAlert(page)
   await expect(alert).toContainText("Unsupported network")
-  await expect(alert).toContainText("Public records are still available on Sepolia.")
+  // An RPC URL without a generated deployment is not a readable network.
+  await expect(alert).toContainText("Public records are read from Sepolia, which is unavailable.")
   await expect(alert.getByRole("button")).toHaveCount(1)
   // Detection must never prompt: no account or permission requests on load.
   const onLoad = await walletRequests(page)

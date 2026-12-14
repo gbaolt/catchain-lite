@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import type { ProjectState } from "@/lib/project-state"
+import type { ProjectState } from "@/lib/chain"
 
 /** Lifecycle state as text; REJECTED and REVOKED use the destructive badge. */
 export function StateBadge({ state, className }: { state: ProjectState; className?: string }) {
