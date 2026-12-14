@@ -57,7 +57,11 @@ async function checkStage(name) {
   const runner = fork(RUNNER, ["--reporter=dot"], { cwd: WEB, stdio: ["ignore", "ignore", "ignore", "ipc"] })
   const exit = new Promise((done) => runner.once("exit", (code, signal) => done({ code, signal })))
   let reported = null // { stage, pid } of the step the runner says is running
-  runner.on("message", (message) => message?.stage === name && (reported = message))
+  let acknowledged = null
+  runner.on("message", (message) => {
+    if (message?.stage === name) reported = message
+    if (message?.interrupted) acknowledged = message
+  })
   const running = () => runner.exitCode === null && runner.signalCode === null
 
   let at = null // what was true at the moment of the interrupt
@@ -81,7 +85,11 @@ async function checkStage(name) {
     // Any exit from here, failures included, leaves no runner behind.
     if (running()) {
       const sent = Date.now()
-      runner.send("interrupt")
+      if (runner.connected) {
+        runner.send("interrupt", (error) => {
+          if (error && runner.connected) runner.disconnect()
+        })
+      }
       result = await Promise.race([exit, sleep(60_000).then(() => ({ code: "timeout" }))])
       cleanupMs = Date.now() - sent
       if (result.code === "timeout") runner.kill()
@@ -93,10 +101,10 @@ async function checkStage(name) {
   const pids = [...new Set(Object.values(at.owned).flat())]
   const survivors = pids.filter(alive)
   const checks = {
-    [`interrupted while the ${name} step was running`]: at.stepAlive,
+    [`interrupted while the ${name} step was running`]: at.stepAlive && acknowledged?.interrupted === name && acknowledged.pid === at.stepPid,
     ...(name === "seed"
-      ? { "deployment not yet written at the interrupt": !at.deploymentWritten }
-      : { "generated files and 31337.json in place at the interrupt": at.generatedChanged && at.deploymentWritten }),
+      ? { "deployment not yet written at the interrupt": !at.deploymentWritten && acknowledged?.deploymentWritten === false }
+      : { "generated files and 31337.json in place at the interrupt": at.generatedChanged && at.deploymentWritten && acknowledged?.deploymentWritten === true }),
     "runner exited with 130": result?.code === 130,
     "generated files byte-identical": GENERATED.every((path, i) => readFileSync(path).equals(before[i])),
     "31337.json removed": !existsSync(DEPLOYMENT),
@@ -104,7 +112,7 @@ async function checkStage(name) {
     "port 8545 free": !(await listening(PORTS.anvil)),
     "port 3217 free": !(await listening(PORTS.web)),
   }
-  return { stage: name, exit: result, cleanupMs, ...at, survivors, checks, passed: Object.values(checks).every(Boolean) }
+  return { stage: name, exit: result, cleanupMs, acknowledged, ...at, survivors, checks, passed: Object.values(checks).every(Boolean) }
 }
 
 const stages = process.argv.slice(2).length > 0 ? process.argv.slice(2) : Object.keys(STAGES)

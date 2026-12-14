@@ -131,14 +131,14 @@ The loaded run uploads bytes that differ from the registered PDD and measures th
 - under Playwright, once the next server on 3217 serves the seeded build, with the generated files and `31337.json` in place
 
 Before interrupting, it records the runner's process tree and the processes listening on 8545 and 3217, then sends the catchable `interrupt` message. It requires the following:
-- the interrupt hit the intended stage
+- the runner acknowledges the same stage, live process ID and deployment file state when it handles the interrupt
 - the runner exits with 130
 - the generated files are byte-identical to before the run
 - `31337.json` is gone
 - every recorded process has exited
 - both ports are free
 
-If the checker itself fails, it still interrupts the runner and waits for it. Once cleanup begins, the runner starts no further step, so nothing can rewrite a restored file. The summary is written to `.artifacts/interrupt-check.json`.
+If the checker itself fails, it still interrupts the runner and waits for it. If the checker disconnects or a report fails to send, the runner starts cleanup on its own. Once cleanup begins, the runner starts no further step, so nothing can rewrite a restored file. The summary is written to `.artifacts/interrupt-check.json`.
 
 | Stage | Processes recorded | Files in place at the interrupt | Cleanup | Result |
 | --- | --- | --- | --- | --- |

@@ -84,21 +84,7 @@ function signalGroup(pid, signal) {
   }
 }
 
-let active = null // the step running now
 let stopping = false // set once cleanup starts; no step may start after it
-
-/** Runs one step. `stage` names it to an IPC parent, with the step's pid, once it is running. */
-async function run(stage, command, args, options = {}) {
-  if (stopping) throw new Error(`not starting ${stage}: cleanup has begun`)
-  console.log(`\n$ ${command} ${args.join(" ")}`)
-  const child = start(command, args, options)
-  active = child
-  process.send?.({ stage, pid: child.pid })
-  const failed = new Promise((_, fail) => child.once("error", fail))
-  const { code, signal } = await Promise.race([child.done, failed])
-  active = null
-  if (code !== 0) throw new Error(`${command} exited with ${code ?? signal}`)
-}
 
 async function waitForRpc(deadline = Date.now() + 20_000) {
   while (Date.now() < deadline) {
@@ -130,6 +116,7 @@ async function main() {
     stdio: "ignore",
   })
 
+  let active = null // the step running now
   let cleanup = null
   // Every step runs even if an earlier one fails. Processes stop first, so none can rewrite a
   // file after it is restored.
@@ -137,7 +124,7 @@ async function main() {
     (cleanup ??= (async () => {
       stopping = true
       const steps = [
-        ["stop the running step", () => active && stop(active)],
+        ["stop the running step", () => active && stop(active.child)],
         ["stop Anvil", () => stop(anvil)],
         ...saved.map(([path, bytes]) => [`restore ${path}`, () => writeFileSync(path, bytes)]),
         [`remove ${DEPLOYMENT}`, () => rmSync(DEPLOYMENT, { force: true })],
@@ -164,8 +151,37 @@ async function main() {
     process.exit(code)
   }
   for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) process.once(signal, interrupt(code))
+  const cancel = interrupt(130)
+  function report(message) {
+    process.send?.(message, (error) => {
+      if (error) void cancel()
+    })
+  }
+
   if (process.send !== undefined) {
-    process.on("message", (message) => message === "interrupt" && interrupt(130)())
+    process.once("disconnect", cancel)
+    if (!process.connected) return cancel()
+    process.on("message", (message) => {
+      if (message !== "interrupt" || stopping) return
+      // Take the snapshot here, before cleanup, so a late interrupt cannot pass as an earlier stage.
+      if (active && !exited(active.child) && alive(active.child.pid)) {
+        report({ interrupted: active.stage, pid: active.child.pid, deploymentWritten: existsSync(DEPLOYMENT) })
+      }
+      void cancel()
+    })
+  }
+
+  /** Runs one step. `stage` names it to an IPC parent, with the step's pid, once it is running. */
+  async function run(stage, command, args, options = {}) {
+    if (stopping) throw new Error(`not starting ${stage}: cleanup has begun`)
+    console.log(`\n$ ${command} ${args.join(" ")}`)
+    const child = start(command, args, options)
+    active = { stage, child }
+    report({ stage, pid: child.pid })
+    const failed = new Promise((_, fail) => child.once("error", fail))
+    const { code, signal } = await Promise.race([child.done, failed])
+    active = null
+    if (code !== 0) throw new Error(`${command} exited with ${code ?? signal}`)
   }
 
   let exitCode = 1
